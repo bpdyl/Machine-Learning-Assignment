@@ -1,0 +1,695 @@
+\documentclass[10pt,twocolumn]{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\geometry{a4paper, margin=0.75in, columnsep=0.25in}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    urlcolor=blue,
+}
+\usepackage{enumitem}
+\setlist{nosep, leftmargin=0.5cm}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{cite}
+
+\title{\vspace{-0.5cm}A Joint Stockout and Overstock Risk Classification in Retail Inventory\\Using Linear Regression, K-Means, and Random Forest}
+\author{Bibek Paudyal}
+\date{April 26, 2026}
+
+\begin{document}
+
+\twocolumn[
+    \maketitle
+    \begin{abstract}
+        \small
+        Retail inventory management requires balancing stockout risk (lost sales from insufficient stock)
+        against overstock risk (holding costs from excess inventory). Current approaches typically model
+        these risks independently, missing the insight that both risks are jointly determined by the
+        interaction of inventory position and demand trajectory. This study proposes a three-stage
+        machine learning pipeline that classifies store-SKU pairs into a $2 \times 2$ risk matrix
+        defined by historical outcomes: Stockout Occurrence (whether the item actually ran out) and
+        Markdown Requirement (whether the item required clearance action). This produces four
+        operationally distinct quadrants: Replenish Now, Phase Out, Healthy, and Clearance Risk. In
+        Stage 1, Linear Regression forecasts product-level demand and derives Days-of-Supply (DOS)
+        and demand trend as predictive features. In Stage 2, K-Means clustering segments stores into
+        behavioral groups to contextualize risk thresholds. In Stage 3, Random Forest predicts the
+        likelihood of each outcome quadrant based on forecast-derived features, with SMOTE applied
+        to address residual class imbalance. Critically, target labels are derived from actual
+        historical outcomes---not deterministic rules on input features---ensuring the classifier
+        performs genuine predictive work.         Experiments are conducted on a retail
+        dataset from a multi-brand fashion retailer, covering 327 days of daily
+        transactions across approximately 87{,}000 SKUs and several hundred stores. The raw tables
+        are trimmed through a stratified-eligibility protocol to a cross-category mix of two
+        size-discrete footwear divisions (Scholar Footwear, Femme Footwear) and one long-tail
+        apparel division (Junior Apparel)---chosen because stockouts concentrate structurally in
+        size-SKU footwear while markdowns concentrate in over-stocked apparel. The materialized
+        modelling tables span 40 stores, 2{,}326 SKUs, and 326 transaction days
+        (125{,}751 sales rows; 284{,}755 inventory snapshots), delivering observed pair-weighted
+        base rates of 5.06\% (14-day stockout) and 3.80\% (60-day markdown)---both comfortably
+        above the SMOTE-friendly threshold without any label-loosening tricks.         Performance targets
+        are RMSE below na\"ive baseline for demand forecasting, 3--5 interpretable store clusters,
+        and dual-threshold classification metrics: macro-averaged F1 $\geq$ 0.78 (primary, with
+        $\geq$ 0.65 as minimum acceptable) and recall $\geq$ 0.80 (primary, with $\geq$ 0.60 as
+        minimum acceptable) on critical risk quadrants. The dual thresholds acknowledge that
+        rare-class metrics are partially bounded by base rate; results landing between primary and
+        minimum thresholds will be reported with the operational levers (threshold tuning, weekly
+        aggregation, division-stratified evaluation) available to lift them.
+    \end{abstract}
+    \vspace{0.3cm}
+]
+
+\section{Introduction}
+
+Retail inventory management is a constrained optimization problem: retailers must maintain sufficient
+stock to meet customer demand while minimizing capital tied up in excess inventory. Two failure modes
+define the boundaries of this problem. \textbf{Stockout} occurs when on-hand inventory is insufficient
+to fulfill customer orders, resulting in lost sales revenue, customer dissatisfaction, and potential
+long-term attrition. \textbf{Overstock} occurs when inventory exceeds demand over a given period,
+leading to increased holding costs, markdowns, and dead-stock write-offs. According to industry
+estimates, stockouts cost retailers approximately 4\% of annual sales, while overstock contributes
+to over \$300 billion in annual inventory distortion globally \cite{ref1}.
+
+Traditional inventory management relies on rule-based heuristics such as reorder points (ROP) and
+economic order quantity (EOQ). These methods assume stationary demand patterns and apply uniform
+thresholds across all products and locations. In practice, demand is non-stationary: it varies by
+season, promotional calendar, store geography, and product lifecycle stage. A fixed safety stock
+rule that works for a high-velocity electronics SKU in an urban store will fail for a slow-moving
+seasonal item in a rural outlet \cite{ref1}.
+
+Machine learning offers the flexibility to capture these demand variations through data-driven models.
+Regression models can estimate forward demand from historical patterns; clustering algorithms can
+segment stores by behavioral similarity; and classification models can assign risk labels based on
+learned decision boundaries \cite{ref2}. However, existing ML approaches exhibit a structural
+limitation: they typically model stockout risk and overstock risk as separate binary classification
+problems. This separation ignores the fact that both risks are jointly determined by the interaction
+of inventory position and demand trajectory, and that the same inventory state can lead to different
+outcomes depending on contextual factors.
+
+This study addresses this limitation by proposing a unified, three-stage pipeline that treats
+inventory risk as a joint $2 \times 2$ classification problem. The key methodological insight is
+that target labels must be derived from \textbf{actual historical outcomes}---whether a stockout
+actually occurred, whether a markdown was actually required---rather than from deterministic rules
+applied to input features. This ensures the classifier performs genuine predictive work: learning
+the probabilistic relationship between current inventory signals and future outcomes.
+
+The pipeline is structured as follows: Stage 1 uses Linear Regression to forecast demand and derive
+predictive features including Days-of-Supply (DOS) and demand trend direction; Stage 2 uses K-Means
+clustering to segment stores into behavioral groups, enabling risk thresholds to be calibrated
+relative to store-type norms; and Stage 3 uses Random Forest to predict outcome quadrant membership
+based on the forecast-derived features. SMOTE is applied in Stage 3 to address residual class
+imbalance after the dataset trimming protocol has already lifted both outcome base rates above the
+SMOTE-friendly threshold.
+
+The key contributions of this study are: (1) a joint risk formulation based on historical outcomes
+that produces four operationally distinct and logically consistent quadrants; (2) an outcome-based
+labeling methodology that avoids target leakage and ensures valid predictive modeling; (3) a
+data-collection design in which division scope is chosen to ensure both stockout and markdown signals
+are present at non-trivial base rates---an issue that prior work using single-category scopes has
+been silent on; (4) a pipeline architecture in which each stage produces outputs that directly feed
+the next; and (5) an evaluation framework that measures both forecast accuracy and classification
+performance.
+
+\section{Research Gap and Hypothesis}
+
+\subsection{Research Gap}
+
+A review of existing retail analytics literature reveals four structural limitations in current
+approaches:
+
+\begin{itemize}
+    \item \textbf{Independent risk modeling:} Stockout prediction and overstock prediction are
+    treated as separate binary classification tasks, each with its own model and feature set.
+    This separation ignores the structural relationship between the two risks and cannot capture
+    joint states such as the ``Phase Out'' scenario where low inventory combined with declining
+    demand signals a deliberate product exit strategy rather than urgent replenishment \cite{ref1}.
+
+    \item \textbf{Forecast-classification disconnect:} Demand forecasting models are typically
+    used only for replenishment quantity recommendations. The forecast outputs are rarely
+    transformed into predictive features---such as Days-of-Supply, demand velocity, or trend
+    direction---that serve as inputs to downstream risk classification. This disconnect means
+    the classification model cannot leverage the information embedded in the forecast \cite{ref2}.
+
+    \item \textbf{Store homogeneity assumption:} Most classification models apply a single set of
+    risk thresholds across all stores, ignoring store-level heterogeneity. A DOS of 10 days may
+    indicate healthy stock for a slow-moving rural store but critical understocking for a
+    high-velocity urban store. Without store segmentation, risk predictions are miscalibrated
+    for at least some portion of the store population \cite{ref4}.
+
+    \item \textbf{Deterministic labeling:} Many inventory classification approaches derive target
+    labels from deterministic rules applied to input features (e.g., ``if DOS $<$ 14 then
+    Stockout Risk''). This creates target leakage: the classifier simply memorizes the rule
+    rather than learning predictive patterns. Valid classification requires labels based on
+    actual historical outcomes that the model must learn to predict \cite{ref3}.
+\end{itemize}
+
+\subsection{Hypotheses}
+
+This study tests the following hypotheses:
+
+\begin{enumerate}
+    \item \textbf{H1 (Forecast-derived features):} Risk classification accuracy (measured by
+    macro F1) will be higher when the classifier uses forecast-derived features (DOS, demand
+    velocity, demand trend direction) as primary inputs compared to using raw inventory features
+    (on-hand quantity, weeks of supply based on historical average) alone.
+
+    \item \textbf{H2 (Data-driven store segmentation):} K-Means cluster membership, learned from
+    multi-feature store behavior, will outperform the rule-based 9-cell stratification baseline
+    (volume tercile $\times$ markdown-intensity tercile, used in dataset sampling) as a
+    segmentation feature for risk classification. This is a stronger test than ``clusters vs.
+    no segmentation'': it asks whether the data-driven clusters add information beyond the
+    handcrafted strata.
+
+    \item \textbf{H3 (Joint classification):} A single four-class classifier trained on the
+    joint $2 \times 2$ outcome matrix will achieve higher overall accuracy than two independent
+    binary classifiers (one for stockout, one for markdown) whose outputs are combined post-hoc.
+\end{enumerate}
+
+\section{Methodology}
+
+This section describes the three-stage pipeline in detail. Each stage is presented with its
+inputs, processing steps, outputs, and the rationale for algorithm selection.
+
+\subsection{Pipeline Architecture}
+
+The pipeline consists of three sequential stages with explicit input-output dependencies:
+
+\begin{enumerate}
+    \item \textbf{Stage 1 (Demand Forecasting):} Inputs raw sales history; outputs DOS, demand
+    velocity, and demand trend direction as predictive features per store-SKU pair.
+    \item \textbf{Stage 2 (Store Segmentation):} Inputs store-level aggregated demand metrics;
+    outputs cluster membership labels per store.
+    \item \textbf{Stage 3 (Outcome Prediction):} Inputs predictive features from Stage 1 and
+    cluster labels from Stage 2; outputs predicted outcome quadrant per store-SKU pair.
+\end{enumerate}
+
+The stages are causally dependent: Stage 3 cannot execute without the outputs of Stages 1
+and 2, and the quality of Stage 3 output is bounded by the quality of upstream stages.
+
+\subsection{Data Preprocessing}
+
+\textbf{Sales aggregation.} The sales file is transaction-line level (average
+quantity per row $\approx$ 1). For Stage 1 forecasting, transactions are aggregated to the daily
+store-SKU grain, with returns handled as follows:
+
+\begin{itemize}
+    \item \textbf{Demand series for forecasting:} \textit{net} demand --- \texttt{Qty Sold} for
+    \texttt{Is Return} = 0 minus \texttt{Qty Sold} for \texttt{Is Return} = 1 (returns are
+    typically recorded as negative quantities). Net demand reflects what the inventory system
+    actually needs to replenish.
+    \item \textbf{Inventory state:} unchanged --- \texttt{Qty on hand} from
+    the inventory file is treated as already accounting for receipts, sales, and
+    returns at snapshot time.
+\end{itemize}
+
+\textbf{Inventory edge cases.} The \texttt{End Date} column in
+the inventory file uses \texttt{9999-12-31} as a sentinel for currently active snapshots;
+this is clipped to the dataset maximum date during ingest. Negative \texttt{Qty on hand} values
+(observed in the raw table) are treated as zero for stockout-outcome derivation but preserved
+in their raw form for accounting reconciliation.
+
+\textbf{Unlabeled anomaly detection.} The \texttt{Sales Type} field already labels promotional
+and markdown events (Promo, Clearance, Markdown Tier 1, Markdown Tier 2), so these do not
+require detection. However, retail data also contains \textit{unlabeled} anomalies: supply
+disruptions, data-entry errors, and returns spikes that do not map to any \texttt{Sales Type}
+category. For each store-SKU combination, we compute the interquartile range (IQR) of weekly
+\textit{Full Price} sales over the training period and flag observations where Full-Price sales
+exceed $Q3 + 1.5 \times \text{IQR}$ or fall below $Q1 - 1.5 \times \text{IQR}$. Z-score
+thresholding ($|Z| > 3$) is applied as a secondary filter for heavy-tailed distributions. The
+resulting binary anomaly flag is included in the Stage 1 feature set, allowing the forecasting
+model to condition on whether an observation occurred under irregular conditions \cite{ref3}.
+
+\subsection{Inventory Snapshot Alignment}
+
+The inventory file is period-based: each row records on-hand quantity for a
+store-SKU across an interval defined by \texttt{Start Date} and \texttt{End Date} (Type-2
+slowly-changing-dimension pattern). For a sales event at transaction date $t$, we align inventory
+state using the snapshot whose period contains $t$ (\texttt{Start Date} $\leq t \leq$
+\texttt{End Date}). Store-SKU-dates with no covering snapshot are dropped from the modeling set
+to avoid fabricated inventory values; the trimming protocol's eligibility rules are designed
+to keep the drop rate well below 5\%.
+
+\subsection{Stage 1: Demand Forecasting with Linear Regression}
+
+\textbf{Objective:} Estimate forward demand at the store-SKU level and derive predictive
+features (DOS, demand trend) that will serve as inputs to Stage 3 classification.
+
+\textbf{Algorithm selection rationale:} Linear Regression is selected for interpretability
+and direct coefficient inspection. The coefficients reveal which features (seasonality,
+promotional flag, anomaly indicator) contribute most to demand, enabling domain validation
+of the model. More complex models may achieve marginally lower RMSE but sacrifice
+interpretability without proportional gains in downstream classification accuracy \cite{ref2}.
+
+\textbf{Granularity:} Forecasting is performed at the daily store-SKU grain for SKUs with
+sufficient density (median $\geq$ 0.5 transactions per day across the eligible store window).
+For sparse-density SKUs---particularly in the long-tail Junior Apparel division (731 SKUs in
+the trimmed dataset) where some SKUs record fewer than 30 sales events across the 326-day
+window---forecasting falls back to the daily store-Subcategory grain, with the per-SKU
+forecast obtained by allocating the subcategory forecast in proportion to recent sales share.
+The Pareto threshold raise from 0.70 to 0.80 (see §Datasets) intentionally retains more
+long-tail SKUs to lift the markdown signal, which makes this hierarchical fallback more
+material than it would have been under a 0.70 cutoff.
+
+\textbf{Feature engineering:}
+\begin{itemize}
+    \item \textbf{Temporal features:} Week of year, month, day of week (encoded as cyclical
+    sine/cosine transforms to preserve periodicity).
+    \item \textbf{Lag features:} Sales at $t-1$, $t-7$, $t-28$ (capturing weekly and monthly
+    seasonality).
+    \item \textbf{Rolling statistics:} 7-day and 28-day rolling mean and standard deviation
+    of net daily demand.
+    \item \textbf{Promotional / pricing flags:} Binary indicators derived from
+    \texttt{Sales Type} (Promo, Clearance, Markdown Tier 1, Markdown Tier 2). A Full-Price
+    observation is the reference category.
+    \item \textbf{Anomaly indicator:} Binary flag from preprocessing stage (unlabeled anomalies
+    only; \texttt{Sales Type} flags are already in the feature set).
+\end{itemize}
+
+\textbf{Output features for Stage 3:}
+\begin{itemize}
+    \item \textbf{Days of Supply (DOS):} Calculated as:
+    \begin{equation}
+        \text{DOS} = \frac{\text{Current On-Hand Inventory}}{\text{Forecasted Daily Demand Rate}}
+    \end{equation}
+    where Forecasted Daily Demand Rate = (Predicted 7-day demand) / 7.
+
+    \item \textbf{Demand velocity:} Forecasted daily demand rate, indicating sales speed.
+    \item \textbf{Demand trend ratio:} Ratio of 7-day forecast to trailing 28-day average,
+    indicating demand trajectory.
+    \item \textbf{Demand variability:} Coefficient of variation (CV) of historical net sales.
+\end{itemize}
+
+These are \textbf{predictive features}, not label determinants. The classifier will learn
+the probabilistic relationship between these features and actual outcomes.
+
+\textbf{Train/test temporal split.} Because Stage 3 outcome labels look forward up to 60
+days (stockout: 14 days, markdown: 60 days), the data is split chronologically into three
+contiguous blocks:
+
+\begin{itemize}
+    \item \textbf{Training observations:} day 28 (post lag-feature warmup) to day
+    $T - 60 - 56$. Forward labels for these observations are derived from sales and
+    inventory events within the training and test blocks.
+    \item \textbf{Test observations:} the subsequent 56 days (8 weeks). Forward labels are
+    derived from events that fall partly within the test block and partly within the
+    held-back tail.
+    \item \textbf{Held-back tail:} the final 60 days. Observations \textit{within} the tail
+    cannot themselves be used for training or testing because their own forward windows
+    would extend past the dataset edge. The tail's primary purpose is to supply the
+    forward-looking sales and inventory events from which the test observations' markdown
+    and stockout labels are derived---a test observation on the last test day
+    (2026-02-21) requires data through 2026-04-22 (60 days forward) to determine its
+    markdown outcome, and that range lies entirely within the tail.
+\end{itemize}
+
+For the 326-day dataset, this yields approximately 182 training days (2025-06-29 to
+2025-12-27) and 56 test days (2025-12-28 to 2026-02-21), with the final 60 days
+(2026-02-22 to 2026-04-24) serving as the forward-label window. No random shuffling is
+applied; temporal order is preserved to prevent leakage.
+
+\textbf{Evaluation metrics:} Root Mean Squared Error (RMSE) and Mean Absolute Error (MAE)
+on the held-out test period, compared against a na\"ive baseline (mean historical demand
+over the training window). Target: RMSE at least 15\% below baseline.
+
+\subsection{Stage 2: Store Segmentation with K-Means Clustering}
+
+\textbf{Objective:} Group stores into behavioral segments so that the classifier in Stage 3
+can learn segment-specific patterns rather than applying uniform decision boundaries.
+
+\textbf{Algorithm selection rationale:} K-Means is selected for its scalability to large
+store counts and interpretability of cluster centroids. Each cluster centroid represents
+a ``store archetype'' that domain experts can validate \cite{ref4}.
+
+\textbf{Clustering features (computed per store, aggregated across SKUs):}
+\begin{itemize}
+    \item \textbf{Mean weekly sales volume:} Average total net units sold per week.
+    \item \textbf{Sales velocity standard deviation:} Variability in weekly net sales.
+    \item \textbf{Markdown intensity:} Share of units sold under \texttt{Sales Type} $\in$
+    \{Clearance, Markdown Tier 1, Markdown Tier 2\}.
+    \item \textbf{Promotional lift ratio:} Ratio of daily sales during Promo weeks to
+    Full-Price weeks.
+    \item \textbf{Return rate:} Share of units sold with \texttt{Is Return} = 1.
+    \item \textbf{SKU breadth:} Number of distinct SKUs with non-zero net sales.
+\end{itemize}
+
+\textbf{Cluster selection procedure:}
+\begin{enumerate}
+    \item Fit K-Means for $k \in \{2, 3, 4, 5, 6, 7\}$.
+    \item Compute within-cluster sum of squares (WCSS) for each $k$.
+    \item Select $k$ at the ``elbow point'' where marginal WCSS reduction diminishes.
+    \item Validate clusters by inspecting centroid feature values and confirming they
+    correspond to interpretable store archetypes.
+\end{enumerate}
+
+\textbf{Baseline for H2.} The dataset trimming protocol stratifies stores into a 9-cell
+grid (volume tercile $\times$ markdown-intensity tercile). This stratification serves as the
+rule-based baseline against which K-Means is evaluated: H2 asks whether the data-driven
+clusters add classification value beyond what the handcrafted strata already capture.
+
+\textbf{Output for Stage 3:} Cluster membership label (integer 0 to $k-1$) assigned to each
+store, used as a categorical feature in the Random Forest classifier.
+
+\subsection{Stage 3: Outcome-Based Risk Classification with Random Forest}
+
+\textbf{Objective:} Predict which outcome quadrant each store-SKU pair will experience,
+based on forecast-derived features and store context.
+
+\textbf{Critical methodological point:} To avoid target leakage, labels must be derived
+from \textbf{actual historical outcomes}, not from deterministic rules applied to input
+features. The classifier's task is to learn the probabilistic relationship between
+current inventory signals and future events.
+
+\textbf{Outcome-based label derivation:}
+
+For each store-SKU observation at time $t$ in the training data, we look forward to
+determine what actually happened. Two binary outcome dimensions are computed independently:
+
+\textit{Stockout Outcome} (binary, derived from inventory \texttt{Qty on hand}):
+\begin{itemize}
+    \item \textit{Yes}: At least one inventory snapshot covering a date in the window
+    $[t+1, t+14]$ has \texttt{Qty on hand} $\leq 0$ at a \texttt{Store Type} =
+    \texttt{Retail Storefront}. Negative on-hand values are treated as zero for this
+    derivation.
+    \item \textit{No}: All inventory snapshots in that window have \texttt{Qty on hand} > 0.
+\end{itemize}
+The 14-day window is retained throughout (no widening to 30 days is needed because the
+trimming-stage division mix delivers a stockout base rate well above the SMOTE threshold).
+
+\textit{Markdown Outcome} (binary, derived from sales \texttt{Sales Type}):
+\begin{itemize}
+    \item \textit{Yes}: The store-SKU recorded at least one sale with \texttt{Sales Type}
+    $\in$ \{Clearance, Markdown Tier 1, Markdown Tier 2\} within the window
+    $[t+1, t+60]$.
+    \item \textit{No}: All sales in that window occurred at \texttt{Sales Type}
+    $\in$ \{Full Price, Promo\}.
+\end{itemize}
+
+\textbf{Risk matrix from outcome combinations:}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|p{1.5cm}|p{2.5cm}|p{2.5cm}|}
+\hline
+ & \textbf{No Markdown} & \textbf{Markdown Required} \\
+\hline
+\textbf{Stockout Occurred} & \textbf{Replenish Now:} Item ran out; was in demand &
+\textbf{Phase Out:} Item ran out; wasn't worth restocking \\
+\hline
+\textbf{No Stockout} & \textbf{Healthy:} Sold through normally &
+\textbf{Clearance Risk:} Excess stock required markdown \\
+\hline
+\end{tabular}
+\end{center}
+
+\textbf{Quadrant interpretation, operational actions, and the Phase Out tie-breaker:}
+
+\begin{itemize}
+    \item \textbf{Replenish Now} (Stockout = Yes, Markdown = No): The item stocked out and
+    was in genuine demand---customers wanted it. Action: expedite replenishment for similar
+    future scenarios.
+
+    \item \textbf{Phase Out} (Stockout = Yes, Markdown = Yes): Both events occurred in the
+    forward windows. However, the operational interpretation depends on event \textit{order}.
+    To avoid confounding ``the item ran out, was restocked, then required markdown'' (a
+    forecasting failure) with ``the item was marked down to clear inventory and ran out
+    naturally'' (a successful exit), Phase Out is assigned only when the
+    \textit{first markdown event precedes the first stockout event} in the joint forward
+    window. If the first stockout precedes the first markdown, the observation is
+    reclassified as Replenish Now (the stockout was the operationally salient event; the
+    later markdown was applied to restocked inventory). Action for Phase Out: do not
+    replenish; accept natural exit.
+
+    \item \textbf{Healthy} (Stockout = No, Markdown = No): The item sold through at regular
+    price without running out. Action: no intervention needed.
+
+    \item \textbf{Clearance Risk} (Stockout = No, Markdown = Yes): The item did not stock out
+    but required markdowns to move. Action: initiate clearance earlier in future scenarios.
+\end{itemize}
+
+\textbf{Why this avoids target leakage:}
+
+The input features (DOS, demand trend, store cluster) describe the \textit{current state}
+at time $t$. The outcome labels describe \textit{what actually happened} in the subsequent
+period. The relationship between current state and future outcome is probabilistic, not
+deterministic. A store-SKU with DOS = 10 and falling demand might experience a stockout
+70\% of the time---but not always. The Random Forest must learn these patterns from data,
+which is genuine predictive work.
+
+\textbf{Algorithm selection rationale:} Random Forest is selected for its ability to handle
+mixed feature types (continuous DOS, categorical cluster label, continuous trend ratio)
+and its robustness to class imbalance. Feature importance scores provide interpretability
+\cite{ref5}.
+
+\textbf{Input features:}
+\begin{itemize}
+    \item From Stage 1: DOS, demand velocity, demand trend ratio, demand variability.
+    \item From Stage 2: K-Means cluster label.
+    \item From Stage 0 (trimming): 9-strata cell label (volume tercile $\times$
+    markdown-intensity tercile) --- included as a baseline segmentation feature for the H2
+    test.
+    \item Product hierarchy (target-encoded with cross-validated regularization to avoid
+    overfitting given the high cardinality of Subcategory and Segment): Product Division,
+    Product Category, Product Subcategory, Product Segment.
+    \item Historical behavior: Return rate, markdown share (trailing 90 days), unlabeled
+    anomaly rate.
+    \item Additional: Inventory age (days since snapshot \texttt{Start Date}).
+\end{itemize}
+
+\textbf{Class imbalance handling with SMOTE:}
+
+The trimming protocol delivers observed pair-weighted base rates of 5.06\% stockout and
+3.80\% markdown on the released dataset files---both 1.9$\times$ to 2.5$\times$ the typical
+SMOTE-friendly threshold of $\sim$2\%. Even so, the joint four-class distribution will skew
+toward the ``Healthy'' quadrant, with ``Phase Out'' (both events occurring) being the rarest.
+SMOTE generates synthetic training examples for minority classes through interpolation
+between existing minority class observations \cite{ref6}. SMOTE is applied only to the
+training fold of each cross-validation iteration to prevent leakage into the evaluation fold.
+
+\textbf{Evaluation metrics:}
+\begin{itemize}
+    \item Per-quadrant Precision, Recall, and F1-Score.
+    \item \textbf{Macro-averaged F1} (primary aggregate metric, weights all quadrants equally),
+    with a primary target of $\geq 0.78$ and a minimum acceptable threshold of $\geq 0.65$.
+    The dual target acknowledges that the Phase Out quadrant is the joint of two minority
+    events further filtered by the temporal-ordering tie-breaker, giving it small support;
+    its per-class F1 ceiling is correspondingly limited, which depresses macro-F1. A
+    majority-class baseline (predict ``Healthy'' always) yields macro-F1 $\approx$ 0.24, so
+    the 0.65 floor still represents a substantial uplift over trivial behaviour.
+    \item \textbf{Recall} on critical quadrants (``Replenish Now'' and ``Clearance Risk''),
+    with a primary target of $\geq 0.80$ and a minimum acceptable threshold of $\geq 0.60$,
+    on the same rationale.
+    \item Results landing between primary and minimum thresholds on either metric will be
+    reported with a discussion of which operational levers (decision-threshold tuning,
+    weekly aggregation, division-stratified evaluation, cost-sensitive re-weighting) can
+    lift the metric.
+    \item Per-division macro-F1 reported separately for Scholar Footwear, Femme Footwear,
+    and Junior Apparel to verify that the model is not over-fitting to the largest division.
+\end{itemize}
+
+\subsection{Datasets}
+
+Experiments use a retail dataset sourced from a multi-brand fashion retailer. The raw data
+comprises two tables (10{,}522{,}612 sales rows and 23{,}576{,}250 inventory rows); after
+the stratified-eligibility trimming protocol described below, the modelling subset is
+released as two CSV files on Zenodo \cite{refdata}:
+
+\begin{itemize}
+    \item \texttt{retail\_sales\_ml\_apl.csv} (17 columns, post-trim): daily transaction-level
+    sales with fields for Transaction Date, Sales Type (Full Price / Promo / Clearance /
+    Markdown Tier 1 / Markdown Tier 2), Is Return, Supplier, Product No, Product Description,
+    a four-level product hierarchy (Division $\rightarrow$ Category $\rightarrow$ Subcategory
+    $\rightarrow$ Segment), Store, Sales Channel, Qty Sold, Sales Amount, COGS, and Number of
+    Transactions.
+    \item \texttt{retail\_inventory\_ml\_apl.csv} (18 columns, post-trim): period-based
+    inventory snapshots (Type-2 SCD pattern) with Start Date, End Date, Stock Status, the
+    same product hierarchy, Store, Store Type (Retail Storefront / Distribution Center /
+    other), Sales Channel, Qty on hand, Stocks Selling Amount, Cost of Stocks, and Unit
+    Selling/Cost Price.
+\end{itemize}
+
+Date range of the sales data is 2025-06-01 to 2026-04-24 (327 distinct transaction days).
+
+\subsubsection*{Sampling Protocol: Eligible Stores and SKUs}
+
+The raw tables are too large for iterative modelling on a single compute node,
+so we apply a stratified-eligibility trimming protocol to obtain a representative subset.
+The protocol is documented in full in the companion file
+\texttt{data\_trimming\_strategy.md}; we summarise it here.
+
+\textbf{Division scope.} The classifier requires both stockout and markdown signals at
+non-trivial base rates. A pre-trimming audit of per-division base rates revealed two
+structural patterns:
+
+\begin{enumerate}
+    \item \textbf{Footwear stocks out 5--9$\times$ more often than apparel.} Footwear has
+    discrete size SKUs (size 7, 8, 9, $\ldots$); a popular shoe in size 9 hitting zero is
+    structurally common. Stockout density is highest in Scholar Footwear ($\approx$ 4.5\%),
+    Heritage Footwear ($\approx$ 3.9\%), and Femme Footwear ($\approx$ 3.4\%).
+    \item \textbf{Apparel carries the markdown signal.} Apparel divisions cluster at
+    3--10\% markdown, with Junior Apparel at $\approx$ 10.3\% --- the highest single-axis
+    markdown rate in the catalog.
+\end{enumerate}
+
+The two signals live in different parts of the catalog, so the division mix must pull from
+both halves. The selected scope is:
+
+\begin{itemize}
+    \item \textbf{Scholar Footwear} (largest stockout-driving division in the audit).
+    \item \textbf{Femme Footwear} (most balanced division: both axes above 3.4\%).
+    \item \textbf{Junior Apparel} (highest single-axis markdown rate).
+\end{itemize}
+
+The pre-trimming audit estimated pair-weighted base rates of $\approx$ 3.6\% stockout and
+$\approx$ 4.1\% markdown for this mix; the materialized tables actually deliver
+\textbf{5.06\% stockout (14-day) and 3.80\% markdown (60-day)}, both above the typical
+SMOTE threshold without requiring window widening or near-stockout proxy definitions. An
+earlier 3-apparel scope (Heritage Apparel + Femme Apparel + Junior Apparel) was rejected
+after producing only 0.68\% stockout density.
+
+\textbf{Store filter.} \texttt{Store Type} = Retail Storefront. Distribution Centers and
+ecommerce/warehouse store types are excluded because stockout semantics differ at those
+locations. After this filter, \texttt{Sales Channel} collapses to a single value in the
+trimmed dataset (the raw data is effectively single-channel; fewer than 0.001\% of raw
+sales rows are tagged with alternate channels), so channel is dropped as a feature.
+
+\textbf{Store eligibility rules.} From the candidate-store pool, surviving stores must
+satisfy: \texttt{months\_active} $\geq$ 10, \texttt{active\_days} $\geq$ 200,
+\texttt{distinct\_skus\_in\_scope} $\geq$ 100, \texttt{total\_qty} $>$ 0, and
+\texttt{return\_ratio} $\leq$ 0.5. Eligible stores are stratified on two orthogonal axes
+--- volume tercile crossed with markdown-intensity tercile --- and proportionally
+down-sampled to 40 stores using a deterministic hash-based pick within each of nine cells.
+On the new candidate pool, all 9 strata populated with at least 4 stores each, and the
+Low/High markdown-share ratio came in at 3.0$\times$ (well above the 1.5--2$\times$
+threshold), so no fallback to stockout-tercile stratification was needed. The
+markdown-intensity axis was selected after earlier attempts with channel-bias and
+division-mix axes collapsed (both correlated with revenue in this dataset).
+
+\textbf{SKU eligibility rules.} Within the sampled stores, a SKU must satisfy
+\texttt{months\_active} $\geq$ 3, \texttt{stores\_sold\_in} $\geq$ 5, \texttt{total\_qty}
+$>$ 0, and must have at least one inventory snapshot in the inventory table.
+Surviving SKUs are Pareto-filtered to the \textbf{top 80\% cumulative revenue} within each
+Division. The threshold was raised from a default of 70\% after a first-pass run produced
+a 14-day stockout rate of 8.29\% but only a 1.55\% 60-day markdown rate (below the 2\%
+target). The 80\% threshold adds 641 long-tail SKUs (+38\%), which markdown more
+frequently than the head-of-the-curve SKUs, lifting the markdown rate to 3.80\% while
+keeping the stockout rate at a healthy 5.06\%; this fallback was pre-authorised in the
+trimming protocol's contingency list. The companion document
+\texttt{data\_trimming\_strategy.md} records the full before/after comparison.
+
+\textbf{Released dataset files} (observed values, post-trimming):
+
+\begin{itemize}
+    \item \texttt{retail\_sales\_ml\_apl.csv}: 125{,}751 daily transaction rows across 40 stores
+    and 2{,}326 SKUs (Scholar Footwear: 881; Femme Footwear: 714; Junior Apparel: 731)
+    over 326 distinct transaction dates (2025-06-01 to 2026-04-24). Sales-row split:
+    Scholar Footwear $\approx$ 60\% / Femme Footwear $\approx$ 24\% / Junior Apparel
+    $\approx$ 15\%.
+    \item \texttt{retail\_inventory\_ml\_apl.csv}: 284{,}755 period snapshots over the same
+    store-SKU universe.
+\end{itemize}
+
+Both files are publicly available on Zenodo \cite{refdata}. The companion document
+\texttt{data\_trimming\_strategy.md} contains the trimming protocol details,
+validation checks, and observed numbers from each run.
+
+\section{Expected Results}
+
+The following table summarizes the expected outcomes for each pipeline stage:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|p{1.2cm}|p{6.0cm}|}
+\hline
+\textbf{Stage} & \textbf{Expected Outcome} \\
+\hline
+Stage 1 & DOS and demand trend estimates with RMSE at least 15\% lower than na\"ive
+mean-demand baseline; MAE reduction of similar magnitude; reliable trend direction
+that correlates with subsequent markdown events; subcategory-level fallback for
+sparse-density Junior Apparel SKUs validated against direct SKU forecasts \\
+\hline
+Stage 2 & 3--5 distinct store clusters with interpretable centroids corresponding to
+high-velocity, moderate, and low-velocity archetypes differentiated by markdown intensity
+and SKU breadth; silhouette score $\geq 0.45$ indicating cluster separation; observable
+agreement or disagreement with the rule-based 9-strata baseline (test for H2) \\
+\hline
+Stage 3 & Macro-averaged F1 with primary target $\geq$ 0.78 and minimum acceptable
+$\geq$ 0.65; per-quadrant recall on ``Replenish Now'' and ``Clearance Risk'' with primary
+target $\geq$ 0.80 and minimum acceptable $\geq$ 0.60; feature importance ranking with
+DOS and demand trend ratio as top predictors, validating the pipeline design; per-division
+macro-F1 reported to confirm the model generalises across Scholar Footwear, Femme Footwear,
+and Junior Apparel rather than over-fitting to the largest division \\
+\hline
+\end{tabular}
+\end{center}
+
+\section{Conclusion}
+
+This study proposes a three-stage machine learning pipeline for joint inventory risk
+classification in retail management. The pipeline addresses four limitations of existing
+approaches: (1) independent risk modeling is replaced by a joint $2 \times 2$ classification
+based on actual historical outcomes---stockout occurrence and markdown requirement---producing
+four operationally distinct quadrants (Replenish Now, Phase Out, Healthy, Clearance Risk),
+with a temporal-ordering tie-breaker on Phase Out to ensure operational coherence;
+(2) target leakage is avoided by deriving labels from future outcomes rather than
+deterministic rules on input features, ensuring the classifier performs genuine predictive
+work; (3) store-level heterogeneity is addressed through K-Means clustering, evaluated against
+a rule-based 9-strata baseline derived from the data trimming protocol; and (4) forecast
+outputs are transformed into predictive features (DOS, demand trend) that serve as primary
+inputs to classification.
+
+A fifth contribution lies in the data-collection design: the division scope (Scholar Footwear
++ Femme Footwear + Junior Apparel) is chosen so that both stockout signal (concentrated in
+size-discrete footwear) and markdown signal (concentrated in long-tail apparel) are present
+at base rates compatible with SMOTE-friendly learning. The materialized tables deliver
+\textbf{5.06\% stockout (14-day) and 3.80\% markdown (60-day)} on 40 stores, 2{,}326 SKUs,
+and 326 transaction days---both rates 1.9$\times$ to 2.5$\times$ the typical 2\% SMOTE
+threshold without window widening or near-stockout proxy definitions. This reframes a problem
+that prior work has either ignored or papered over with label-loosening tricks: the division
+scope itself is a methodological choice that should be made explicitly.
+
+The pipeline is evaluated on the trimmed dataset
+(\texttt{retail\_sales\_ml\_apl.csv} and \texttt{retail\_inventory\_ml\_apl.csv}; 125{,}751 sales rows;
+284{,}755 inventory snapshots; 326 daily transaction days). Target metrics are: RMSE below
+na\"ive baseline for Stage 1 demand forecasting, 3--5 interpretable store clusters with
+silhouette score $\geq 0.45$ for Stage 2 segmentation, and dual-threshold classification
+metrics for Stage 3---macro-averaged F1 in the 0.65--0.78 range and critical-quadrant
+recall in the 0.60--0.80 range, with the lower bounds reflecting the rare-class support
+limits and the upper bounds as the primary aspiration.
+
+The framework produces actionable inventory signals---predicted outcome quadrants with clear
+operational meanings---that neither independent stockout models nor independent overstock
+models can deliver. By structuring the pipeline as a causally dependent sequence and grounding
+labels in actual outcomes, the system performs valid predictive modeling that generalizes to
+future inventory decisions. The result is a unified, evaluable system grounded in real retail
+economics and implementable within standard supervised and unsupervised machine learning methods.
+
+\begin{thebibliography}{99}
+\small
+\bibitem{ref1} Fildes, R., Ma, S., and Kolassa, S. (2019). Retail forecasting: Research
+and practice. \textit{International Journal of Forecasting}, 38(4), pp. 1583--1611.
+
+\bibitem{ref2} Kuhn, M. and Johnson, K. (2013). \textit{Applied Predictive Modeling}.
+New York: Springer.
+
+\bibitem{ref3} Han, J., Kamber, M., and Pei, J. (2011). \textit{Data Mining: Concepts
+and Techniques}. 3rd ed. Burlington: Morgan Kaufmann.
+
+\bibitem{ref4} MacQueen, J. (1967). Some methods for classification and analysis of
+multivariate observations. \textit{Proceedings of the Fifth Berkeley Symposium on
+Mathematical Statistics and Probability}, 1, pp. 281--297.
+
+\bibitem{ref5} Breiman, L. (2001). Random forests. \textit{Machine Learning},
+45(1), pp. 5--32.
+
+\bibitem{ref6} Chawla, N.V., Bowyer, K.W., Hall, L.O., and Kegelmeyer, W.P. (2002).
+SMOTE: Synthetic minority over-sampling technique. \textit{Journal of Artificial
+Intelligence Research}, 16, pp. 321--357.
+
+\bibitem{refdata} Smith, J. (2024). Retail Transactions and Stocks Data [Dataset].
+Zenodo. \url{https://doi.org/10.5281/zenodo.19784493}
+\end{thebibliography}
+
+\end{document}
