@@ -1,0 +1,76 @@
+{
+  "H1_derived_vs_raw": {
+    "control_features_replaced": [
+      "forecast_7d",
+      "DOS",
+      "velocity",
+      "trend_ratio",
+      "variability"
+    ],
+    "control_macro_f1": 0.46971231069610886,
+    "delta": -0.023883760804835674,
+    "delta_ci_high": -0.02150052595484657,
+    "delta_ci_low": -0.026374073671972267,
+    "delta_mean": -0.023854492088872904,
+    "n_features_control": 23,
+    "n_features_treatment": 20,
+    "p_value_two_sided": 0.0,
+    "significant_at_0_05": true,
+    "treatment_features_inserted": [
+      "qty_on_hand_clean",
+      "rolling_mean_28"
+    ],
+    "treatment_macro_f1": 0.4458285498912732
+  },
+  "H2_clusters_vs_strata": {
+    "control_features": [
+      "cluster_0",
+      "cluster_1",
+      "cluster_2"
+    ],
+    "control_macro_f1": 0.46971231069610886,
+    "delta": 0.0008250568340519293,
+    "delta_ci_high": 0.001830374638961163,
+    "delta_ci_low": -0.00018968823684439306,
+    "delta_mean": 0.0008389400108030397,
+    "p_value_two_sided": 0.122,
+    "significant_at_0_05": false,
+    "treatment_features": [
+      "strata_High | MD-High",
+      "strata_High | MD-Low",
+      "strata_High | MD-Med",
+      "strata_Low | MD-High",
+      "strata_Low | MD-Low",
+      "strata_Low | MD-Med",
+      "strata_Med | MD-High",
+      "strata_Med | MD-Low",
+      "strata_Med | MD-Med"
+    ],
+    "treatment_macro_f1": 0.4705373675301608
+  },
+  "H3_joint_vs_binaries": {
+    "control_macro_f1": 0.46971231069610886,
+    "delta": -0.0009888279930047594,
+    "delta_ci_high": 0.0004647552381497817,
+    "delta_ci_low": -0.0025472420639054763,
+    "delta_mean": -0.0010051869598286414,
+    "n_both_fire_test": 133,
+    "n_phase_out_predicted": 98,
+    "p_value_two_sided": 0.168,
+    "significant_at_0_05": false,
+    "tie_break_rule": "predict Phase Out iff prob_markdown > prob_stockout when both binaries fire",
+    "treatment_macro_f1": 0.4687234827031041
+  },
+  "methodology": {
+    "bootstrap_n_resamples": 1000,
+    "control_definition": "production NB 04 RF on cluster arm with full Stage-1-derived features",
+    "hyperparameters_locked": {
+      "max_depth": 10,
+      "max_features": "sqrt",
+      "min_samples_leaf": 20,
+      "n_estimators": 100
+    },
+    "note": "Hyperparameters held fixed across all H-test arms to isolate the feature-set effect.",
+    "random_seed": 42
+  }
+}

@@ -1,0 +1,1073 @@
+{
+  "classes": [
+    "Healthy",
+    "Replenish Now",
+    "Phase Out",
+    "Clearance Risk"
+  ],
+  "cv": {
+    "best_params": {
+      "max_depth": 10,
+      "max_features": "sqrt",
+      "min_samples_leaf": 20,
+      "n_estimators": 100
+    },
+    "best_score_macro_f1": 0.6830172873548657,
+    "cv_results_summary": [
+      {
+        "mean_test_score": 0.6830172873548657,
+        "params": {
+          "max_depth": 10,
+          "max_features": "sqrt",
+          "min_samples_leaf": 20,
+          "n_estimators": 100
+        },
+        "std_test_score": 0.02239491978069591
+      },
+      {
+        "mean_test_score": 0.6778519418946662,
+        "params": {
+          "max_depth": 20,
+          "max_features": "sqrt",
+          "min_samples_leaf": 10,
+          "n_estimators": 200
+        },
+        "std_test_score": 0.045104776520311876
+      },
+      {
+        "mean_test_score": 0.6742913047741411,
+        "params": {
+          "max_depth": 10,
+          "max_features": "sqrt",
+          "min_samples_leaf": 10,
+          "n_estimators": 100
+        },
+        "std_test_score": 0.041145446626172345
+      },
+      {
+        "mean_test_score": 0.6734323921665055,
+        "params": {
+          "max_depth": 15,
+          "max_features": "sqrt",
+          "min_samples_leaf": 10,
+          "n_estimators": 300
+        },
+        "std_test_score": 0.03982760532627149
+      },
+      {
+        "mean_test_score": 0.6724360454132144,
+        "params": {
+          "max_depth": 15,
+          "max_features": "sqrt",
+          "min_samples_leaf": 20,
+          "n_estimators": 300
+        },
+        "std_test_score": 0.03751878246571524
+      },
+      {
+        "mean_test_score": 0.6723647277333332,
+        "params": {
+          "max_depth": 10,
+          "max_features": "sqrt",
+          "min_samples_leaf": 10,
+          "n_estimators": 300
+        },
+        "std_test_score": 0.037874958222084885
+      },
+      {
+        "mean_test_score": 0.6711620352061209,
+        "params": {
+          "max_depth": 10,
+          "max_features": "sqrt",
+          "min_samples_leaf": 10,
+          "n_estimators": 200
+        },
+        "std_test_score": 0.03734328830820805
+      },
+      {
+        "mean_test_score": 0.6709980668281691,
+        "params": {
+          "max_depth": 10,
+          "max_features": "sqrt",
+          "min_samples_leaf": 20,
+          "n_estimators": 300
+        },
+        "std_test_score": 0.038132264009227756
+      },
+      {
+        "mean_test_score": 0.6691768973174289,
+        "params": {
+          "max_depth": 20,
+          "max_features": "sqrt",
+          "min_samples_leaf": 20,
+          "n_estimators": 200
+        },
+        "std_test_score": 0.03508666154830686
+      },
+      {
+        "mean_test_score": 0.6670777581704027,
+        "params": {
+          "max_depth": 20,
+          "max_features": "sqrt",
+          "min_samples_leaf": 20,
+          "n_estimators": 100
+        },
+        "std_test_score": 0.033595923051784264
+      }
+    ]
+  },
+  "design_constants": {
+    "cv_n_splits": 3,
+    "markdown_window_days": 60,
+    "random_seed": 42,
+    "sample_grain": "weekly (Monday) per (Store, SKU)",
+    "search_n_iter": 10,
+    "stockout_window_days": 14,
+    "target_encode_smoothing": 10.0,
+    "trailing_window_days": 90
+  },
+  "feature_importance": [
+    {
+      "feature": "te_md_product_segment",
+      "importance": 0.24403249512212352
+    },
+    {
+      "feature": "te_so_product_segment",
+      "importance": 0.17126301390017834
+    },
+    {
+      "feature": "DOS",
+      "importance": 0.1573487518108203
+    },
+    {
+      "feature": "te_md_product_subcategory",
+      "importance": 0.07088227525151225
+    },
+    {
+      "feature": "te_md_product_category",
+      "importance": 0.061668202268197206
+    },
+    {
+      "feature": "forecast_7d",
+      "importance": 0.05248012696719951
+    },
+    {
+      "feature": "velocity",
+      "importance": 0.044671496510601136
+    },
+    {
+      "feature": "te_so_product_subcategory",
+      "importance": 0.04238537866706966
+    },
+    {
+      "feature": "trail_90d_markdown_share",
+      "importance": 0.035271604555443606
+    },
+    {
+      "feature": "te_so_product_category",
+      "importance": 0.026995868904033382
+    },
+    {
+      "feature": "trend_ratio",
+      "importance": 0.023111248937679317
+    },
+    {
+      "feature": "inventory_age_days",
+      "importance": 0.019176432196709635
+    },
+    {
+      "feature": "variability",
+      "importance": 0.012287013686286303
+    },
+    {
+      "feature": "div_Junior Apparel",
+      "importance": 0.012284519404898268
+    },
+    {
+      "feature": "density_sparse",
+      "importance": 0.005692263949264083
+    },
+    {
+      "feature": "density_dense",
+      "importance": 0.005302472535936806
+    },
+    {
+      "feature": "trail_90d_return_rate",
+      "importance": 0.003967563914176253
+    },
+    {
+      "feature": "cluster_2",
+      "importance": 0.002980150736828854
+    },
+    {
+      "feature": "div_Scholar Footwear",
+      "importance": 0.002604727539420852
+    },
+    {
+      "feature": "cluster_1",
+      "importance": 0.00248721473285729
+    },
+    {
+      "feature": "cluster_0",
+      "importance": 0.0014312169019139837
+    },
+    {
+      "feature": "div_Femme Footwear",
+      "importance": 0.0012222376498825845
+    },
+    {
+      "feature": "trail_90d_anomaly_rate",
+      "importance": 0.000453723856966879
+    }
+  ],
+  "feature_lists": {
+    "features_cluster_arm": [
+      "forecast_7d",
+      "DOS",
+      "velocity",
+      "trend_ratio",
+      "variability",
+      "trail_90d_return_rate",
+      "trail_90d_markdown_share",
+      "trail_90d_anomaly_rate",
+      "inventory_age_days",
+      "te_so_product_category",
+      "te_md_product_category",
+      "te_so_product_subcategory",
+      "te_md_product_subcategory",
+      "te_so_product_segment",
+      "te_md_product_segment",
+      "div_Femme Footwear",
+      "div_Junior Apparel",
+      "div_Scholar Footwear",
+      "cluster_0",
+      "cluster_1",
+      "cluster_2",
+      "density_dense",
+      "density_sparse"
+    ],
+    "features_strata_arm": [
+      "forecast_7d",
+      "DOS",
+      "velocity",
+      "trend_ratio",
+      "variability",
+      "trail_90d_return_rate",
+      "trail_90d_markdown_share",
+      "trail_90d_anomaly_rate",
+      "inventory_age_days",
+      "te_so_product_category",
+      "te_md_product_category",
+      "te_so_product_subcategory",
+      "te_md_product_subcategory",
+      "te_so_product_segment",
+      "te_md_product_segment",
+      "div_Femme Footwear",
+      "div_Junior Apparel",
+      "div_Scholar Footwear",
+      "strata_High | MD-High",
+      "strata_High | MD-Low",
+      "strata_High | MD-Med",
+      "strata_Low | MD-High",
+      "strata_Low | MD-Low",
+      "strata_Low | MD-Med",
+      "strata_Med | MD-High",
+      "strata_Med | MD-Low",
+      "strata_Med | MD-Med",
+      "density_dense",
+      "density_sparse"
+    ],
+    "historical": [
+      "trail_90d_return_rate",
+      "trail_90d_markdown_share",
+      "trail_90d_anomaly_rate",
+      "inventory_age_days"
+    ],
+    "ohe_cluster": [
+      "cluster_0",
+      "cluster_1",
+      "cluster_2"
+    ],
+    "ohe_density": [
+      "density_dense",
+      "density_sparse"
+    ],
+    "ohe_division": [
+      "div_Femme Footwear",
+      "div_Junior Apparel",
+      "div_Scholar Footwear"
+    ],
+    "ohe_strata": [
+      "strata_High | MD-High",
+      "strata_High | MD-Low",
+      "strata_High | MD-Med",
+      "strata_Low | MD-High",
+      "strata_Low | MD-Low",
+      "strata_Low | MD-Med",
+      "strata_Med | MD-High",
+      "strata_Med | MD-Low",
+      "strata_Med | MD-Med"
+    ],
+    "stage1": [
+      "forecast_7d",
+      "DOS",
+      "velocity",
+      "trend_ratio",
+      "variability"
+    ],
+    "target_encoded": [
+      "te_so_product_category",
+      "te_md_product_category",
+      "te_so_product_subcategory",
+      "te_md_product_subcategory",
+      "te_so_product_segment",
+      "te_md_product_segment"
+    ]
+  },
+  "label_distribution": {
+    "test": {
+      "by_division": {
+        "Femme Footwear": {
+          "count": 18883,
+          "markdown_rate_pct": 7.51999152677011,
+          "quadrant_counts": {
+            "Clearance Risk": 1389,
+            "Healthy": 16607,
+            "Phase Out": 2,
+            "Replenish Now": 885
+          },
+          "stockout_rate_pct": 4.697346819890908
+        },
+        "Junior Apparel": {
+          "count": 15150,
+          "markdown_rate_pct": 28.264026402640262,
+          "quadrant_counts": {
+            "Clearance Risk": 4251,
+            "Healthy": 10775,
+            "Phase Out": 1,
+            "Replenish Now": 123
+          },
+          "stockout_rate_pct": 0.8184818481848185
+        },
+        "Scholar Footwear": {
+          "count": 46349,
+          "markdown_rate_pct": 4.802692614727394,
+          "quadrant_counts": {
+            "Clearance Risk": 2149,
+            "Healthy": 42483,
+            "Phase Out": 11,
+            "Replenish Now": 1706
+          },
+          "stockout_rate_pct": 3.7045027940192883
+        }
+      },
+      "markdown_rate_pct": 9.862904630389888,
+      "overall": {
+        "Clearance Risk": 7789,
+        "Healthy": 69865,
+        "Phase Out": 14,
+        "Replenish Now": 2714
+      },
+      "overall_pct": {
+        "Clearance Risk": 9.69,
+        "Healthy": 86.916,
+        "Phase Out": 0.017,
+        "Replenish Now": 3.376
+      },
+      "stockout_rate_pct": 3.3937946306387
+    },
+    "train": {
+      "by_division": {
+        "Femme Footwear": {
+          "count": 65363,
+          "markdown_rate_pct": 3.4484341294004253,
+          "quadrant_counts": {
+            "Clearance Risk": 2068,
+            "Healthy": 56610,
+            "Phase Out": 12,
+            "Replenish Now": 6673
+          },
+          "stockout_rate_pct": 10.227498737818031
+        },
+        "Junior Apparel": {
+          "count": 51180,
+          "markdown_rate_pct": 8.464243845252053,
+          "quadrant_counts": {
+            "Clearance Risk": 4255,
+            "Healthy": 45886,
+            "Phase Out": 1,
+            "Replenish Now": 1038
+          },
+          "stockout_rate_pct": 2.0300898788589294
+        },
+        "Scholar Footwear": {
+          "count": 164357,
+          "markdown_rate_pct": 2.6272078463345037,
+          "quadrant_counts": {
+            "Clearance Risk": 4045,
+            "Healthy": 140984,
+            "Phase Out": 24,
+            "Replenish Now": 19304
+          },
+          "stockout_rate_pct": 11.75976684899335
+        }
+      },
+      "markdown_rate_pct": 3.881808472766109,
+      "overall": {
+        "Clearance Risk": 10368,
+        "Healthy": 243480,
+        "Phase Out": 37,
+        "Replenish Now": 27015
+      },
+      "overall_pct": {
+        "Clearance Risk": 3.691,
+        "Healthy": 86.679,
+        "Phase Out": 0.013,
+        "Replenish Now": 9.617
+      },
+      "stockout_rate_pct": 9.630473478106087
+    }
+  },
+  "permutation_importance": [
+    {
+      "feature": "te_md_product_segment",
+      "importance_mean": 0.12895428570378736,
+      "importance_std": 0.0005469732116527442
+    },
+    {
+      "feature": "DOS",
+      "importance_mean": 0.06376933220975789,
+      "importance_std": 0.000509811415298066
+    },
+    {
+      "feature": "te_so_product_segment",
+      "importance_mean": 0.011298474242654611,
+      "importance_std": 0.0009720389632864941
+    },
+    {
+      "feature": "velocity",
+      "importance_mean": 0.003928156836048424,
+      "importance_std": 0.00022166496568925688
+    },
+    {
+      "feature": "trend_ratio",
+      "importance_mean": 0.003455232728173163,
+      "importance_std": 0.0002535880970372982
+    },
+    {
+      "feature": "density_sparse",
+      "importance_mean": 0.0032724468105599035,
+      "importance_std": 0.00032421264455000483
+    },
+    {
+      "feature": "forecast_7d",
+      "importance_mean": 0.003191820683662605,
+      "importance_std": 0.00026585035929162324
+    },
+    {
+      "feature": "inventory_age_days",
+      "importance_mean": 0.0024193860223994277,
+      "importance_std": 0.00024699789915012273
+    },
+    {
+      "feature": "variability",
+      "importance_mean": 0.0023815802922385054,
+      "importance_std": 0.00022995858288245736
+    },
+    {
+      "feature": "density_dense",
+      "importance_mean": 0.002079602445108286,
+      "importance_std": 0.00037877669484136543
+    },
+    {
+      "feature": "te_md_product_category",
+      "importance_mean": 0.0013936999684443397,
+      "importance_std": 0.00019884173761214972
+    },
+    {
+      "feature": "te_md_product_subcategory",
+      "importance_mean": 0.0007144762199515542,
+      "importance_std": 0.00033108646684104116
+    },
+    {
+      "feature": "trail_90d_markdown_share",
+      "importance_mean": 0.00023943630247074131,
+      "importance_std": 0.00013153079447302506
+    },
+    {
+      "feature": "trail_90d_anomaly_rate",
+      "importance_mean": 0.00022393136688018123,
+      "importance_std": 6.454071604447975e-05
+    },
+    {
+      "feature": "cluster_1",
+      "importance_mean": 0.0002183439667613807,
+      "importance_std": 0.00010434320759039321
+    },
+    {
+      "feature": "div_Junior Apparel",
+      "importance_mean": 0.00021171904055681257,
+      "importance_std": 6.830223309954932e-05
+    },
+    {
+      "feature": "div_Scholar Footwear",
+      "importance_mean": 3.957596567849553e-05,
+      "importance_std": 0.00014494894029571387
+    },
+    {
+      "feature": "cluster_0",
+      "importance_mean": 3.6084092701405e-05,
+      "importance_std": 5.5538772097643425e-05
+    },
+    {
+      "feature": "div_Femme Footwear",
+      "importance_mean": -2.1132315572247594e-05,
+      "importance_std": 9.033451982907294e-05
+    },
+    {
+      "feature": "cluster_2",
+      "importance_mean": -4.842272604107523e-05,
+      "importance_std": 6.79764153733604e-05
+    },
+    {
+      "feature": "trail_90d_return_rate",
+      "importance_mean": -5.271212264700287e-05,
+      "importance_std": 2.041062220322879e-05
+    },
+    {
+      "feature": "te_so_product_category",
+      "importance_mean": -0.000821643139273831,
+      "importance_std": 0.00016447148520016763
+    },
+    {
+      "feature": "te_so_product_subcategory",
+      "importance_mean": -0.0023860772196477864,
+      "importance_std": 0.000334780599322181
+    }
+  ],
+  "test": {
+    "bootstrap_ci": {
+      "macro_f1_3class": {
+        "ci_high_97_5": 0.6323,
+        "ci_low_2_5": 0.6208,
+        "point_estimate": 0.6264
+      },
+      "macro_f1_4class": {
+        "ci_high_97_5": 0.4742,
+        "ci_low_2_5": 0.4656,
+        "point_estimate": 0.4698
+      },
+      "recall_clearance_risk": {
+        "ci_high_97_5": 0.5139,
+        "ci_low_2_5": 0.4918,
+        "point_estimate": 0.5027
+      },
+      "recall_healthy": {
+        "ci_high_97_5": 0.9097,
+        "ci_low_2_5": 0.9053,
+        "point_estimate": 0.9075
+      },
+      "recall_phase_out": {
+        "ci_high_97_5": 0.0,
+        "ci_low_2_5": 0.0,
+        "point_estimate": 0.0
+      },
+      "recall_replenish_now": {
+        "ci_high_97_5": 0.6729,
+        "ci_low_2_5": 0.6352,
+        "point_estimate": 0.6536
+      },
+      "weighted_f1": {
+        "ci_high_97_5": 0.871,
+        "ci_low_2_5": 0.8666,
+        "point_estimate": 0.8687
+      }
+    },
+    "bootstrap_n_resamples": 1000,
+    "classes": [
+      "Healthy",
+      "Replenish Now",
+      "Phase Out",
+      "Clearance Risk"
+    ],
+    "classification_report": {
+      "Clearance Risk": {
+        "f1-score": 0.5845212329278304,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "support": 7789.0
+      },
+      "Healthy": {
+        "f1-score": 0.9197771749379833,
+        "precision": 0.9323833473037161,
+        "recall": 0.9075073355757532,
+        "support": 69865.0
+      },
+      "Phase Out": {
+        "f1-score": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "support": 14.0
+      },
+      "Replenish Now": {
+        "f1-score": 0.37455083491862184,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "support": 2714.0
+      },
+      "accuracy": 0.8595332288323256,
+      "macro avg": {
+        "f1-score": 0.46971231069610886,
+        "precision": 0.47325472195674484,
+        "recall": 0.5157946178215962,
+        "support": 80382.0
+      },
+      "weighted avg": {
+        "f1-score": 0.8687218429037123,
+        "precision": 0.8868985150402092,
+        "recall": 0.8595332288323256,
+        "support": 80382.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        63403,
+        4824,
+        8,
+        1630
+      ],
+      [
+        880,
+        1772,
+        7,
+        55
+      ],
+      [
+        3,
+        2,
+        0,
+        9
+      ],
+      [
+        3715,
+        150,
+        8,
+        3916
+      ]
+    ],
+    "macro_f1": 0.46971231069610886,
+    "macro_f1_3class_excl_phase_out": 0.6262830809281451,
+    "replenish_now_recall": 0.6529108327192336,
+    "weighted_f1": 0.8687218429037123
+  },
+  "test_per_division": {
+    "Femme Footwear": {
+      "macro_f1": 0.41674507408413225,
+      "per_class": {
+        "Clearance Risk": {
+          "f1": 0.3827037773359841,
+          "precision": 0.6179775280898876,
+          "recall": 0.27717782577393807,
+          "support": 1389
+        },
+        "Healthy": {
+          "f1": 0.9106577344701583,
+          "precision": 0.921148278198731,
+          "recall": 0.900403444330704,
+          "support": 16607
+        },
+        "Phase Out": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 2
+        },
+        "Replenish Now": {
+          "f1": 0.3736187845303867,
+          "precision": 0.269020387866733,
+          "recall": 0.6112994350282486,
+          "support": 885
+        }
+      },
+      "support": 18883
+    },
+    "Junior Apparel": {
+      "macro_f1": 0.46701756865303334,
+      "per_class": {
+        "Clearance Risk": {
+          "f1": 0.6603143175349585,
+          "precision": 0.6966057441253264,
+          "recall": 0.627617031286756,
+          "support": 4251
+        },
+        "Healthy": {
+          "f1": 0.8639302912176107,
+          "precision": 0.8539437896645512,
+          "recall": 0.87415313225058,
+          "support": 10775
+        },
+        "Phase Out": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 1
+        },
+        "Replenish Now": {
+          "f1": 0.34382566585956414,
+          "precision": 0.24482758620689654,
+          "recall": 0.5772357723577236,
+          "support": 123
+        }
+      },
+      "support": 15150
+    },
+    "Scholar Footwear": {
+      "macro_f1": 0.4592853361825772,
+      "per_class": {
+        "Clearance Risk": {
+          "f1": 0.5220810647307925,
+          "precision": 0.7458945548833189,
+          "recall": 0.401582131223825,
+          "support": 2149
+        },
+        "Healthy": {
+          "f1": 0.93800843537088,
+          "precision": 0.9580980902351612,
+          "recall": 0.9187439681755055,
+          "support": 42483
+        },
+        "Phase Out": {
+          "f1": 0.0,
+          "precision": 0.0,
+          "recall": 0.0,
+          "support": 11
+        },
+        "Replenish Now": {
+          "f1": 0.37705184462863645,
+          "precision": 0.26085001124353496,
+          "recall": 0.6799531066822978,
+          "support": 1706
+        }
+      },
+      "support": 46349
+    }
+  },
+  "threshold_sweep": {
+    "clearance_risk": [
+      {
+        "macro_f1_4class": 0.14051117310311984,
+        "precision": 0.10366657157218351,
+        "recall": 0.9797149826678649,
+        "threshold": 0.0
+      },
+      {
+        "macro_f1_4class": 0.30326616197323486,
+        "precision": 0.1541564848540735,
+        "recall": 0.8585184234176403,
+        "threshold": 0.024999999999999998
+      },
+      {
+        "macro_f1_4class": 0.37427665683168787,
+        "precision": 0.22874229116053074,
+        "recall": 0.7857234561561176,
+        "threshold": 0.049999999999999996
+      },
+      {
+        "macro_f1_4class": 0.4121314202008292,
+        "precision": 0.30707179349287445,
+        "recall": 0.7330851200410836,
+        "threshold": 0.075
+      },
+      {
+        "macro_f1_4class": 0.43575675675113734,
+        "precision": 0.38121934127540297,
+        "recall": 0.698420849916549,
+        "threshold": 0.09999999999999999
+      },
+      {
+        "macro_f1_4class": 0.44761776310927764,
+        "precision": 0.4340890008396306,
+        "recall": 0.6637565797920144,
+        "threshold": 0.12499999999999999
+      },
+      {
+        "macro_f1_4class": 0.4509121559456102,
+        "precision": 0.46093676373574594,
+        "recall": 0.627936833996662,
+        "threshold": 0.15
+      },
+      {
+        "macro_f1_4class": 0.45672166109509416,
+        "precision": 0.5,
+        "recall": 0.6073950442932341,
+        "threshold": 0.175
+      },
+      {
+        "macro_f1_4class": 0.46315259320077173,
+        "precision": 0.5464209780297661,
+        "recall": 0.5939144948003595,
+        "threshold": 0.19999999999999998
+      },
+      {
+        "macro_f1_4class": 0.4734265902378995,
+        "precision": 0.6260376314333149,
+        "recall": 0.5809474900500706,
+        "threshold": 0.22499999999999998
+      },
+      {
+        "macro_f1_4class": 0.4787798337472411,
+        "precision": 0.685372299082854,
+        "recall": 0.5660546925150853,
+        "threshold": 0.24999999999999997
+      },
+      {
+        "macro_f1_4class": 0.47879026556705545,
+        "precision": 0.6981162453711157,
+        "recall": 0.5566825009628964,
+        "threshold": 0.27499999999999997
+      },
+      {
+        "macro_f1_4class": 0.47739152715504984,
+        "precision": 0.7020327218641547,
+        "recall": 0.5453845166260111,
+        "threshold": 0.3
+      },
+      {
+        "macro_f1_4class": 0.47563860130478225,
+        "precision": 0.7004530961570733,
+        "recall": 0.5358839388881756,
+        "threshold": 0.32499999999999996
+      },
+      {
+        "macro_f1_4class": 0.474816359574606,
+        "precision": 0.7006099627245002,
+        "recall": 0.5308768776479651,
+        "threshold": 0.35
+      },
+      {
+        "macro_f1_4class": 0.4739560499198904,
+        "precision": 0.7012853470437018,
+        "recall": 0.5253562716651689,
+        "threshold": 0.37499999999999994
+      },
+      {
+        "macro_f1_4class": 0.4727391607010717,
+        "precision": 0.7001558981465442,
+        "recall": 0.5189369623828476,
+        "threshold": 0.39999999999999997
+      },
+      {
+        "macro_f1_4class": 0.4717761329494322,
+        "precision": 0.6994058021670745,
+        "recall": 0.5138015149569907,
+        "threshold": 0.425
+      },
+      {
+        "macro_f1_4class": 0.47092851006601844,
+        "precision": 0.6991712220067008,
+        "recall": 0.509051226088073,
+        "threshold": 0.44999999999999996
+      },
+      {
+        "macro_f1_4class": 0.4701397962823596,
+        "precision": 0.6982605608803691,
+        "recall": 0.5050712543330338,
+        "threshold": 0.475
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "threshold": 0.49999999999999994
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "threshold": 0.5249999999999999
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "threshold": 0.5499999999999999
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "threshold": 0.575
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.6980392156862745,
+        "recall": 0.5027603029913982,
+        "threshold": 0.6
+      }
+    ],
+    "replenish_now": [
+      {
+        "macro_f1_4class": 0.163248158044126,
+        "precision": 0.03547873550147828,
+        "recall": 0.9771554900515844,
+        "threshold": 0.0
+      },
+      {
+        "macro_f1_4class": 0.20429580485878918,
+        "precision": 0.03934927491056983,
+        "recall": 0.9767870302137067,
+        "threshold": 0.024999999999999998
+      },
+      {
+        "macro_f1_4class": 0.29464884744928976,
+        "precision": 0.054116492547993375,
+        "recall": 0.975313190862196,
+        "threshold": 0.049999999999999996
+      },
+      {
+        "macro_f1_4class": 0.3263719920756628,
+        "precision": 0.06441612966217536,
+        "recall": 0.9723655121591747,
+        "threshold": 0.075
+      },
+      {
+        "macro_f1_4class": 0.3421343141833405,
+        "precision": 0.07148098823145707,
+        "recall": 0.9690493736182756,
+        "threshold": 0.09999999999999999
+      },
+      {
+        "macro_f1_4class": 0.35552257389485425,
+        "precision": 0.0785089043163296,
+        "recall": 0.9583640383198231,
+        "threshold": 0.12499999999999999
+      },
+      {
+        "macro_f1_4class": 0.3700926525434814,
+        "precision": 0.08779553152906559,
+        "recall": 0.9454679439941046,
+        "threshold": 0.15
+      },
+      {
+        "macro_f1_4class": 0.38177579433771924,
+        "precision": 0.09650505594217386,
+        "recall": 0.924834193072955,
+        "threshold": 0.175
+      },
+      {
+        "macro_f1_4class": 0.39463204021764725,
+        "precision": 0.10795986622073579,
+        "recall": 0.8920412675018423,
+        "threshold": 0.19999999999999998
+      },
+      {
+        "macro_f1_4class": 0.4034664564764715,
+        "precision": 0.1176499975021232,
+        "recall": 0.8677229182019159,
+        "threshold": 0.22499999999999998
+      },
+      {
+        "macro_f1_4class": 0.40950646992864115,
+        "precision": 0.12535180775059537,
+        "recall": 0.8533529845246868,
+        "threshold": 0.24999999999999997
+      },
+      {
+        "macro_f1_4class": 0.4143466279636554,
+        "precision": 0.1311967068509262,
+        "recall": 0.8220338983050848,
+        "threshold": 0.27499999999999997
+      },
+      {
+        "macro_f1_4class": 0.4233188490737596,
+        "precision": 0.14457666529886473,
+        "recall": 0.7789240972733972,
+        "threshold": 0.3
+      },
+      {
+        "macro_f1_4class": 0.43158062737289987,
+        "precision": 0.15987945290163047,
+        "recall": 0.762343404568902,
+        "threshold": 0.32499999999999996
+      },
+      {
+        "macro_f1_4class": 0.4381659951586471,
+        "precision": 0.1735784523300556,
+        "recall": 0.7479734708916728,
+        "threshold": 0.35
+      },
+      {
+        "macro_f1_4class": 0.4460392305641846,
+        "precision": 0.19205557186185304,
+        "recall": 0.7232866617538688,
+        "threshold": 0.37499999999999994
+      },
+      {
+        "macro_f1_4class": 0.4530771713517876,
+        "precision": 0.21020856201975852,
+        "recall": 0.7056005895357406,
+        "threshold": 0.39999999999999997
+      },
+      {
+        "macro_f1_4class": 0.45794950565635445,
+        "precision": 0.2240391501551683,
+        "recall": 0.6915991156963891,
+        "threshold": 0.425
+      },
+      {
+        "macro_f1_4class": 0.46395033917827033,
+        "precision": 0.24246031746031746,
+        "recall": 0.6753868828297716,
+        "threshold": 0.44999999999999996
+      },
+      {
+        "macro_f1_4class": 0.4676989419459426,
+        "precision": 0.25554125554125556,
+        "recall": 0.6584377302873987,
+        "threshold": 0.475
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "threshold": 0.49999999999999994
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "threshold": 0.5249999999999999
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "threshold": 0.5499999999999999
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "threshold": 0.575
+      },
+      {
+        "macro_f1_4class": 0.46971231069610886,
+        "precision": 0.26259632483698875,
+        "recall": 0.6529108327192336,
+        "threshold": 0.6
+      }
+    ]
+  },
+  "training_subsample": {
+    "class_counts": {
+      "Clearance Risk": 10368,
+      "Healthy": 60000,
+      "Phase Out": 37,
+      "Replenish Now": 27015
+    },
+    "healthy_target_rows": 60000,
+    "n_train_full": 280900,
+    "n_train_subsample": 97420,
+    "rationale": "Keep all minority-class rows; stratified down-sample Healthy to make full search tractable; full test set retained."
+  }
+}

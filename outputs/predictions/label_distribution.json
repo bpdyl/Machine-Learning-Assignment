@@ -1,0 +1,104 @@
+{
+  "train": {
+    "overall": {
+      "Healthy": 243480,
+      "Replenish Now": 27015,
+      "Clearance Risk": 10368,
+      "Phase Out": 37
+    },
+    "overall_pct": {
+      "Healthy": 86.679,
+      "Replenish Now": 9.617,
+      "Clearance Risk": 3.691,
+      "Phase Out": 0.013
+    },
+    "stockout_rate_pct": 9.630473478106087,
+    "markdown_rate_pct": 3.881808472766109,
+    "by_division": {
+      "Femme Footwear": {
+        "count": 65363,
+        "quadrant_counts": {
+          "Healthy": 56610,
+          "Replenish Now": 6673,
+          "Clearance Risk": 2068,
+          "Phase Out": 12
+        },
+        "stockout_rate_pct": 10.227498737818031,
+        "markdown_rate_pct": 3.4484341294004253
+      },
+      "Scholar Footwear": {
+        "count": 164357,
+        "quadrant_counts": {
+          "Healthy": 140984,
+          "Replenish Now": 19304,
+          "Clearance Risk": 4045,
+          "Phase Out": 24
+        },
+        "stockout_rate_pct": 11.75976684899335,
+        "markdown_rate_pct": 2.6272078463345037
+      },
+      "Junior Apparel": {
+        "count": 51180,
+        "quadrant_counts": {
+          "Healthy": 45886,
+          "Clearance Risk": 4255,
+          "Replenish Now": 1038,
+          "Phase Out": 1
+        },
+        "stockout_rate_pct": 2.0300898788589294,
+        "markdown_rate_pct": 8.464243845252053
+      }
+    }
+  },
+  "test": {
+    "overall": {
+      "Healthy": 69865,
+      "Clearance Risk": 7789,
+      "Replenish Now": 2714,
+      "Phase Out": 14
+    },
+    "overall_pct": {
+      "Healthy": 86.916,
+      "Clearance Risk": 9.69,
+      "Replenish Now": 3.376,
+      "Phase Out": 0.017
+    },
+    "stockout_rate_pct": 3.3937946306387,
+    "markdown_rate_pct": 9.862904630389888,
+    "by_division": {
+      "Femme Footwear": {
+        "count": 18883,
+        "quadrant_counts": {
+          "Healthy": 16607,
+          "Clearance Risk": 1389,
+          "Replenish Now": 885,
+          "Phase Out": 2
+        },
+        "stockout_rate_pct": 4.697346819890908,
+        "markdown_rate_pct": 7.51999152677011
+      },
+      "Scholar Footwear": {
+        "count": 46349,
+        "quadrant_counts": {
+          "Healthy": 42483,
+          "Clearance Risk": 2149,
+          "Replenish Now": 1706,
+          "Phase Out": 11
+        },
+        "stockout_rate_pct": 3.7045027940192883,
+        "markdown_rate_pct": 4.802692614727394
+      },
+      "Junior Apparel": {
+        "count": 15150,
+        "quadrant_counts": {
+          "Healthy": 10775,
+          "Clearance Risk": 4251,
+          "Replenish Now": 123,
+          "Phase Out": 1
+        },
+        "stockout_rate_pct": 0.8184818481848185,
+        "markdown_rate_pct": 28.264026402640262
+      }
+    }
+  }
+}
