@@ -218,6 +218,17 @@ def load_hypothesis_tests() -> dict:
 
 
 @st.cache_data(show_spinner=False)
+def load_comparative_analysis() -> dict:
+    """Per-stage candidate-vs-chosen results from NB 06."""
+    path = METRICS_DIR / "comparative_analysis.json"
+    if not path.exists():
+        st.error(f"Cannot load `{path}`. Run NB 06 first.")
+        st.stop()
+    with open(path) as f:
+        return json.load(f)
+
+
+@st.cache_data(show_spinner=False)
 def load_label_distribution() -> dict:
     with open(PREDICTIONS_DIR / "label_distribution.json") as f:
         return json.load(f)

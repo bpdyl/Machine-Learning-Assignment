@@ -884,3 +884,70 @@ The `v5-final` tag preserves the snapshot above. After re-acquiring a longer (2.
 | **H3 — joint 4-class vs split binaries** | **Joint slightly preferred**: Δ = +0.033 (4-class) / +0.044 (3-class) in favour of joint. | The joint formulation is locked for operational simplicity (one model, one threshold, one tie-breaker). The new (Phase-Out-dominant) tie-break makes the comparison fairer than v5 — no proxy is needed. |
 | **Threshold tuning** | **Best τ = 0.30 for Replenish Now** (default 0.5 leaves recall at 0.27). Macro-F1 maximised at τ = 0.30. | Recommended dashboard default. |
 | **Removed v5 outputs** | The old SCD2-related figures (`07_inventory_scd2.png`, `10_droprate_decomposition.png`), the per-division F1 plot, the v5 NB 01 alignment outcome figure, and similar artefacts that no longer apply are removed from `outputs/figures/`. The corresponding numeric keys in metric JSON files are dropped or replaced by their new-cohort equivalents. | Keeping stale figures alongside the new ones would mislead anyone reading the report. The `archived/v5_backup/` snapshot still has the v5 files for reference. |
+
+## Appendix C — Comparative analysis & model selection (NB 06, 2026-04-29)
+
+NB 06 (`notebooks/06_comparative_analysis.ipynb`) benchmarks the chosen model at each pipeline stage against course-catalogue alternatives (DT, KNN, LoR, LiR, LDA, NB, RF, K-Means, PCA) using the same train/test split, the same feature matrix, and the same `RandomizedSearchCV` budget (10 iterations, `TimeSeriesSplit(n_splits=3)`, `f1_macro` for classification, `neg_root_mean_squared_error` for regression). All numbers are persisted to `outputs/metrics/comparative_analysis.json` and rendered on the dashboard's *Model Comparison* page.
+
+### C.1 Stage 1 — Demand forecasting (regression on dense pairs)
+
+| Candidate | RMSE (test, dense) | MAE | Lift vs per-pair-mean baseline |
+|---|---:|---:|---:|
+| **Ridge (chosen)** | 0.375 | 0.183 | +36.11 % |
+| LinearRegression | 0.375 | 0.183 | +36.11 % |
+| RandomForest | 0.374 | 0.189 | +36.35 % |
+| Lasso | 0.378 | 0.190 | +35.51 % |
+| DecisionTree | 0.379 | 0.186 | +35.35 % |
+| KNN | 0.381 | 0.201 | +35.02 % |
+
+Reference baseline (per-pair training mean): RMSE = 0.587, MAE = 0.429.
+
+**Why Ridge?** Ridge ties LinearRegression to the third decimal in RMSE and MAE, and Random Forest beats it by only 0.001 (~0.24 % lift). Ridge is retained because (a) it has explicit L2 regularisation (Linear has none — important when feature collinearity grows with new features added later), (b) its prediction step is a single dot product (Random Forest must traverse 100+ trees per sample, materially slower in the dashboard's per-pair scoring path), and (c) coefficients are inspectable, which matters for the audit story. The +0.001 RMSE that Random Forest gains does not justify the loss of those three properties. SVR was excluded as intractable on 24 K dense rows under the fair-budget constraint.
+
+### C.2 Stage 2 — Store segmentation (clustering, k = 3)
+
+| Candidate | Silhouette (6-D) | Downstream macro-F1 (4-class) | In course |
+|---|---:|---:|:-:|
+| **K-Means (chosen)** | 0.508 | 0.785 | Yes |
+| PCA(2) + K-Means | 0.508 | 0.781 | Yes |
+| Agglomerative (Ward) | 0.569 | 0.785 | No |
+| Gaussian Mixture | 0.508 | 0.785 | No |
+| 9-strata baseline | −0.203 | 0.800 | Yes (deterministic) |
+
+Downstream macro-F1 is computed by retraining the locked Stage-3 Random Forest with the candidate's cluster one-hots (or the strata one-hots) replacing the current `cluster_*` features.
+
+**Why K-Means (k = 3)?** Three observations make the choice clear:
+
+1. K-Means, PCA-K-Means and GMM are **statistically equivalent on every metric** at this cohort size — silhouette identical at 0.508, downstream F1 within ±0.004. K-Means wins on parsimony.
+2. Agglomerative slightly outperforms K-Means on geometric separation (silhouette 0.569 vs 0.508) but draws **identical** downstream F1 (0.785). Hierarchical clustering is also out of the course catalogue, so we keep K-Means.
+3. The 9-strata baseline gets the highest downstream F1 (0.800 vs 0.785) but produces a **negative** silhouette — meaning the strata cells are not geometrically meaningful clusters; they're rank-bucket assignments. NB 05's H2 hypothesis test already concluded the K-Means vs strata difference is not statistically significant. K-Means wins on (a) interpretability via cluster centroids and (b) consistency with the unsupervised-learning section of the course.
+
+### C.3 Stage 3 — Risk classification (4-class, 60 K Healthy-downsampled training rows)
+
+| Candidate | Macro-F1 (4-class) | 95 % bootstrap CI | Macro-F1 (3-class) | Fit time |
+|---|---:|---|---:|---:|
+| **RandomForest (chosen)** | **0.792** | [0.771, 0.812] | 0.723 | 169 s |
+| DecisionTree | 0.744 | [0.723, 0.764] | 0.659 | 4.5 s |
+| LogisticRegression | 0.702 | [0.679, 0.723] | 0.634 | 90 s |
+| KNN | 0.699 | [0.676, 0.721] | 0.619 | 19 s |
+| LDA | 0.697 | [0.673, 0.718] | 0.646 | 4.8 s |
+| GaussianNB | 0.489 | [0.460, 0.513] | 0.458 | 1.7 s |
+
+CIs are 1,000-resample bootstrap on the locked test partition.
+
+**Why Random Forest?** This is the only stage where the comparison clearly favours the chosen model rather than ties. Random Forest's CI [0.771, 0.812] does **not overlap** with the next-best DecisionTree CI [0.723, 0.764] — a meaningful, not within-noise, separation. Specifically:
+
+- The **single Decision Tree** loses 0.048 macro-F1 vs the ensemble; the ensemble's variance reduction is doing real work on this feature set.
+- **Linear classifiers** (LoR, LDA) max out around 0.70 — the decision boundary is not linearly separable in this feature space (especially the four trailing-90-day fields and the discount-percent / segment-target-encoded interactions).
+- **KNN** matches LoR but does not beat the trees, even though its boundaries are non-parametric. Nearest-neighbour is also impractical at predict time when the dashboard scores 3 K test pairs against 80 K training rows.
+- **Gaussian NB** collapses to F1 = 0.49 — the class-conditional Gaussian assumption is badly violated by this feature mix (binary one-hots, target-encoded means, and skewed days-since fields).
+
+Kernel SVM was excluded as intractable on 60 K rows × 10 iterations × 3 folds; LoR's linear-margin result stands in for the linear-margin family.
+
+### C.4 Selection summary
+
+| Stage | Chosen | Margin over runner-up (test set) | Decisive criterion |
+|---|---|---|---|
+| 1 | Ridge | tied with LiR, −0.001 RMSE vs RF | parsimony + L2 regularisation + predict-time speed |
+| 2 | K-Means (k = 3) | tied with PCA+KMeans, GMM, Agglomerative | course coverage + interpretable centroids |
+| 3 | Random Forest | +0.048 macro-F1 vs DecisionTree (CI does not overlap) | only stage where the chosen model materially leads |

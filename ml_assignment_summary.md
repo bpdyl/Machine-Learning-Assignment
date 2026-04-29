@@ -1,6 +1,6 @@
 # ML Assignment Summary
 
-Last updated: 2026-04-29 (new_dataset branch port)
+Last updated: 2026-04-29 (new_dataset branch + NB 06 comparative analysis)
 
 This file is the handoff document for future AI agents. Read this first before
 changing the notebooks, dashboard, PRD, or generated outputs. It explains what
@@ -71,12 +71,28 @@ directories.
    already daily-grain, so `data_io.load_sales_txn` is a clean single-pass
    loader plus four data-quality fixes. See `notebooks/data_io.py`.
 
-4. **Dashboard not yet retested on the new outputs.** The Streamlit pages were
-   built for the v5 column names (e.g. `qty_on_hand_clean`, `forecast_7d` from
-   the v5 `demand_forecasts.parquet`). The new pipeline writes the same column
-   names where possible, so most pages should work, but each page should be
-   re-launched and visually verified before any demo. This work is not part of
-   the new_dataset port.
+4. **Dashboard ported on 2026-04-29.** The four v5 pages were updated to read
+   the new schema (`TXN_DT`, `STORE`, `PRODUCT_NO`, …) via a translation layer in
+   `app/helpers.py` and a fifth page (`5_Model_Comparison.py`) was added to
+   surface NB 06's results. All five pages pass the headless smoke test.
+
+### NB 06 — Comparative analysis (added 2026-04-29)
+
+NB 06 (`notebooks/06_comparative_analysis.ipynb`) benchmarks the chosen model at
+each pipeline stage against course-catalogue alternatives using the same
+train/test split and a fair `RandomizedSearchCV(n_iter=10, cv=TimeSeriesSplit(3))`
+budget. Outputs land in `outputs/metrics/comparative_analysis.json` and
+`outputs/figures/comparative/*.png`. Headline results:
+
+| Stage | Chosen | Runner-up | Why chosen |
+|---|---|---|---|
+| 1 | Ridge (RMSE 0.375, lift +36.1 %) | LinearRegression (tied), RandomForest (RMSE 0.374) | parsimony + L2 + predict-time speed; RF gain is +0.001 RMSE |
+| 2 | K-Means k=3 (sil 0.508, downstream F1 0.785) | Strata9 (downstream F1 0.800, sil −0.203) | sil + interpretable centroids; H2 already showed strata-vs-clusters is not significant |
+| 3 | RandomForest (F1 0.792 [0.771, 0.812]) | DecisionTree (F1 0.744 [0.723, 0.764]) | only stage where the chosen model materially leads — CI does not overlap |
+
+Total NB 06 wall-clock: ~27 minutes (Stage 1 + Stage 2 dominate at ~25 min;
+Stage 3 candidates ~7 min combined). The full table and rationale lives in
+PRD Appendix C and is rendered live by the dashboard's *Model Comparison* page.
 
 ### How to verify the new state
 
@@ -99,9 +115,10 @@ python scripts/build_nb02.py && jupyter nbconvert --to notebook --execute notebo
 python scripts/build_nb03.py && jupyter nbconvert --to notebook --execute notebooks/03_stage2_segmentation.ipynb --output 03_stage2_segmentation.ipynb --ExecutePreprocessor.timeout=600
 python scripts/build_nb04.py && jupyter nbconvert --to notebook --execute notebooks/04_stage3_classification.ipynb --output 04_stage3_classification.ipynb --ExecutePreprocessor.timeout=2400
 python scripts/build_nb05.py && jupyter nbconvert --to notebook --execute notebooks/05_evaluation_hypothesis.ipynb --output 05_evaluation_hypothesis.ipynb --ExecutePreprocessor.timeout=2400
+python scripts/build_nb06.py && jupyter nbconvert --to notebook --execute notebooks/06_comparative_analysis.ipynb --output 06_comparative_analysis.ipynb --ExecutePreprocessor.timeout=7200
 ```
 
-Total wall-clock: ~10–12 minutes. NB 04 dominates at ~3 minutes (RandomizedSearchCV).
+Total wall-clock: ~40 minutes. NB 04 dominates at ~3 minutes (Stage-3 RandomizedSearchCV); NB 06 adds ~27 minutes of additional candidate fitting and downstream macro-F1 retraining for Stage 2.
 
 ---
 
