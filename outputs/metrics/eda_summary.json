@@ -1,145 +1,95 @@
 {
-  "base_rate_sample_size": 24785,
-  "calendar_days": 328,
-  "cross_table_drop_rate_pct": 26.369571613744625,
-  "date_max": "2026-04-24",
-  "date_min": "2025-06-01",
-  "distinct_dates": 326,
-  "distinct_stores": 40,
-  "division_revenue": {
-    "Femme Footwear": 2712206.85,
-    "Junior Apparel": 431713.95,
-    "Scholar Footwear": 7338189.45
+  "calendar_days": 842,
+  "category_revenue_share_pct": {
+    "CAT-01": 5.94,
+    "CAT-02": 3.68,
+    "CAT-03": 0.58,
+    "CAT-04": 4.92,
+    "CAT-05": 8.0,
+    "CAT-06": 4.74,
+    "CAT-07": 15.28,
+    "CAT-08": 8.67,
+    "CAT-09": 20.93,
+    "CAT-10": 3.14,
+    "CAT-11": 1.48,
+    "CAT-12": 4.14,
+    "CAT-13": 18.5
   },
-  "division_revenue_share_pct": {
-    "Femme Footwear": 25.87,
-    "Junior Apparel": 4.12,
-    "Scholar Footwear": 70.01
-  },
-  "division_row_counts": {
-    "Femme Footwear": 29848,
-    "Junior Apparel": 18996,
-    "Scholar Footwear": 76907
-  },
-  "division_row_share_pct": {
-    "Femme Footwear": 23.74,
-    "Junior Apparel": 15.11,
-    "Scholar Footwear": 61.16
-  },
-  "drop_decomposition": {
-    "after_latest_snapshot_pct": 18.21,
-    "before_earliest_snapshot_pct": 0.85,
-    "covered_pct": 73.63,
-    "gap_within_range_pct": 5.15,
-    "missing_pair_pct": 2.16
-  },
-  "inventory_null_rates_pct": {
-    "Cost of Stocks": 0.0,
-    "End Date": 0.0,
-    "Product Category": 0.0,
-    "Product Description": 0.0,
-    "Product Division": 0.0,
-    "Product No": 0.0,
-    "Product Segment": 0.0,
-    "Product Subcategory": 0.0,
-    "Qty on hand": 0.0,
-    "Sales Channel": 0.0,
-    "Start Date": 0.0,
-    "Stock Status": 0.0,
-    "Stock Unit Cost Price": 0.0,
-    "Stock Unit Selling Price": 0.0,
-    "Stocks Selling Amount": 0.0,
-    "Store": 0.0,
-    "Store Type": 0.0,
-    "Supplier": 0.0
-  },
-  "inventory_shape": [
-    284755,
-    18
+  "date_range": [
+    "2023-12-31",
+    "2026-04-20"
   ],
-  "inventory_shape_matches_expected": true,
-  "markdown_60d_rate_sample_pct": 2.900948154125479,
-  "markdown_family_share_by_division_pct": {
-    "Femme Footwear": 5.85,
-    "Junior Apparel": 20.6,
-    "Scholar Footwear": 3.26
+  "distinct_dates": 842,
+  "forward_rates_pct": {
+    "joint_rate": 0.7044759126165231,
+    "markdown_60d": 11.80225879578331,
+    "sample_size": 98371,
+    "stockout_14d": 4.789013022130506
   },
-  "missing_days": 2,
-  "negative_qty_on_hand_count": 1380,
-  "qty_on_hand_stats": {
-    "max": 56.0,
-    "median": 2.0,
-    "min": -9.0
+  "missing_days": 0,
+  "n_categories": 13,
+  "n_segments": 171,
+  "n_skus": 338,
+  "n_store_sku_pairs": 851,
+  "n_stores": 29,
+  "n_subcategories": 30,
+  "null_rates_pct": {
+    "COGS": 0.0,
+    "DAYS_SINCE_RECEIPT": 0.0,
+    "DAYS_SINCE_SALE": 0.0,
+    "DISCOUNT_PCT": 0.0,
+    "DSC_AMT": 0.0,
+    "IS_AUDIT_ANOMALY": 0.0,
+    "IS_CLEARANCE": 0.0,
+    "IS_PHASING_OUT": 0.0,
+    "IS_PROMO": 0.0,
+    "IS_RETURN": 0.0,
+    "LAST_RCPT_DT": 16.482,
+    "LAST_SOLD_DT": 1.08,
+    "LATEST_OH_QTY": 0.0,
+    "NET_QTY": 0.0,
+    "PRODUCT_CATEGORY": 0.0,
+    "PRODUCT_DIVISION": 0.0,
+    "PRODUCT_NO": 0.0,
+    "PRODUCT_SEGMENT": 0.0,
+    "PRODUCT_SUBCATEGORY": 0.0,
+    "QTY_ON_HAND": 0.0,
+    "QTY_SOLD": 0.0,
+    "SALES_AMT": 0.0,
+    "SALES_TYPE": 0.0,
+    "STOCK_STATUS": 0.0,
+    "STOCK_UNIT_COST_PRICE": 0.0,
+    "STOCK_UNIT_SELLING_PRICE": 0.0,
+    "STORE": 0.0,
+    "TXN_DT": 0.0
   },
-  "return_rate_by_division_pct": {
-    "Femme Footwear": 7.739,
-    "Junior Apparel": 3.285,
-    "Scholar Footwear": 5.925
+  "sales_type_share_pct": {
+    "C": 9.294,
+    "MD": 0.013,
+    "MD Return": 0.001,
+    "Promo": 0.262,
+    "Promo Return": 0.008,
+    "R": 90.279,
+    "R Return": 0.142
   },
-  "return_rate_overall_pct": 5.957010282224396,
-  "sales_null_rates_pct": {
-    "Cogs": 0.0,
-    "Is Return": 0.0,
-    "Number of Transactions": 0.0,
-    "Product Category": 0.0,
-    "Product Description": 0.0,
-    "Product Division": 0.0,
-    "Product No": 0.0,
-    "Product Segment": 0.0,
-    "Product Subcategory": 0.0,
-    "Qty Sold": 0.0,
-    "Reason of Return": 100.0,
-    "Sales Amount": 0.0,
-    "Sales Channel": 0.0,
-    "Sales Type": 0.0,
-    "Store": 0.0,
-    "Supplier": 0.0,
-    "Transaction Date": 0.0
-  },
-  "sales_shape": [
-    125751,
-    17
+  "shape": [
+    491857,
+    28
   ],
-  "sales_shape_matches_expected": true,
-  "sales_type_share_by_division_pct": {
-    "Clearance": {
-      "Femme Footwear": 0.305,
-      "Junior Apparel": 6.286,
-      "Scholar Footwear": 0.088
-    },
-    "Full Price": {
-      "Femme Footwear": 71.472,
-      "Junior Apparel": 46.089,
-      "Scholar Footwear": 83.011
-    },
-    "Markdown Tier 1": {
-      "Femme Footwear": 4.64,
-      "Junior Apparel": 8.528,
-      "Scholar Footwear": 1.793
-    },
-    "Markdown Tier 2": {
-      "Femme Footwear": 0.908,
-      "Junior Apparel": 5.785,
-      "Scholar Footwear": 1.383
-    },
-    "Promo": {
-      "Femme Footwear": 22.675,
-      "Junior Apparel": 33.312,
-      "Scholar Footwear": 13.724
-    }
+  "snapshot_rates_pct": {
+    "is_audit_anomaly": 2.0430734949385694,
+    "is_phasing_out": 16.408021030502766,
+    "is_promo": 0.2706071073503071,
+    "is_return": 0.20087139148167046,
+    "qoh_zero": 3.6858273847886682,
+    "stock_status_c": 9.951876256716892
   },
-  "sentinel_end_date_count": 22701,
-  "sku_check_match": true,
-  "sku_count_per_division": {
-    "Femme Footwear": 714,
-    "Junior Apparel": 731,
-    "Scholar Footwear": 881
+  "stock_status_share_pct": {
+    "C": 9.952,
+    "R": 90.048
   },
-  "snapshot_duration_days_median": 9.0,
-  "snapshot_duration_days_p99": 223.0,
-  "stockout_14d_rate_sample_pct": 13.560621343554569,
-  "store_revenue_max": 485561.44,
-  "store_revenue_median": 263160.815,
-  "store_revenue_min": 139220.1,
-  "store_sku_breadth_median": 1182.5
+  "store_revenue_max": 311028.4,
+  "store_revenue_median": 8494.72,
+  "store_revenue_min": 507.71000000000004,
+  "store_sku_breadth_median": 19.0
 }

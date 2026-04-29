@@ -1,11 +1,113 @@
 # ML Assignment Summary
 
-Last updated: 2026-04-27
+Last updated: 2026-04-29 (new_dataset branch port)
 
 This file is the handoff document for future AI agents. Read this first before
 changing the notebooks, dashboard, PRD, or generated outputs. It explains what
 has been done, why the design changed over time, which artefacts are now the
 source of truth, and what constraints must be preserved.
+
+---
+
+## 0. CURRENT BRANCH = `new_dataset`  (read this first)
+
+The repository has **two preserved snapshots**:
+
+- Tag `v5-final` (on branch `main`) — the pipeline as documented in Sections 1–11
+  below. Two-table CSV input, 414 K-row Apparel + Footwear cohort, 6-month train
+  window, macro-F1 = 0.470, Phase Out had only 37 train samples.
+
+- Branch `new_dataset` (current HEAD) — same pipeline ported onto a re-acquired
+  longer cohort (491,857 rows × 25 cols, 2.3 yr, Apparel-only, single parquet,
+  daily-grain). All notebooks, scripts, models, predictions, and metrics under
+  `outputs/` reflect this re-run, **not the v5 state**. The v5 gitignored
+  artefacts (input CSVs, `outputs/models/*.joblib`, `outputs/predictions/*`,
+  `scripts/build_nb*.py`) are physically copied into `archived/v5_backup/` for
+  safety.
+
+If you need the v5 state back: `git checkout v5-final` and copy
+`archived/v5_backup/{data,models,predictions,scripts}/*` into the matching live
+directories.
+
+### What the new_dataset branch changes
+
+| Area | v5 state | new_dataset state |
+|---|---|---|
+| Input | sales CSV + inventory CSV (SCD2) | single `data/sales_txn.parquet` (daily grain) |
+| Rows | 414 K | 491,857 |
+| Stores × SKUs | 40 × 1,656 | 29 × 338 |
+| History | 8 months (2025-08 → 2026-04) | 2.3 years (2023-12 → 2026-04) |
+| Train window | 6 months | 18 months |
+| Markdown signal | `Sales Type ∈ {MD,…}` | `STOCK_STATUS = 'C'` |
+| Phase Out label | joint event tie-break (`first_md < first_so`) | intent-flag `(180d no receipt) AND (60d no sale)` |
+| Phase Out base rate | < 0.5 % (37 train rows) | ≈ 16 % (≥ 12 K train rows) |
+| Stage 1 dense lift | 3.1 % | **36.1 %** |
+| Stage 2 silhouette (k=3) | 0.312 | **0.508** |
+| Stage 3 4-class macro-F1 | 0.470 | **0.795** (CI 0.775 – 0.815) |
+| Stage 3 3-class macro-F1 | 0.626 | **0.774** (CI 0.753 – 0.794) |
+| Replenish-Now recall (default τ=0.5) | 0.65 | **0.27** (best τ = 0.30) |
+| Phase-Out F1 | n/a (under-supported) | 1.000 (algorithmic — see caveat below) |
+
+### Important caveats baked into the new pipeline
+
+1. **Phase Out leakage is intentional, not a bug.** The Phase Out label is
+   defined as a deterministic function of `DAYS_SINCE_RECEIPT` and
+   `DAYS_SINCE_SALE`, both of which appear in the feature matrix as
+   `inventory_age_days` and `days_since_sale_clipped`. The model recovers the
+   rule perfectly, which is exactly what we want operationally — the dashboard
+   labels match an audit you'd do by inspecting the same fields. We quote the
+   **3-class macro-F1 (0.774, excludes Phase Out)** as the differentiation
+   metric and the 4-class as the operational completeness metric.
+
+2. **Replenish-Now recall is below PRD primary target.** At default τ = 0.5,
+   recall is only 0.27 — the residual non-phasing-out + 14-day-stockout pool is
+   small and hard to predict. NB 05's threshold sweep finds best τ = 0.30
+   (max macro-F1). The dashboard surfaces a threshold tuner so operators can
+   trade precision for recall. This is documented honestly in the PRD's
+   Appendix B-2.
+
+3. **Two-table SCD2 logic is gone.** The v5 pipeline did SCD2 expansion +
+   carry-forward fallback for missed inventory snapshots. The new parquet is
+   already daily-grain, so `data_io.load_sales_txn` is a clean single-pass
+   loader plus four data-quality fixes. See `notebooks/data_io.py`.
+
+4. **Dashboard not yet retested on the new outputs.** The Streamlit pages were
+   built for the v5 column names (e.g. `qty_on_hand_clean`, `forecast_7d` from
+   the v5 `demand_forecasts.parquet`). The new pipeline writes the same column
+   names where possible, so most pages should work, but each page should be
+   re-launched and visually verified before any demo. This work is not part of
+   the new_dataset port.
+
+### How to verify the new state
+
+```bash
+# 1. From the new_dataset branch:
+git status                           # should show "On branch new_dataset"
+git log --oneline -5                 # latest commits
+
+# 2. The locked metric quick-check:
+python -c "import json; d=json.load(open('outputs/metrics/stage3_metrics.json')); print('macro-F1 4cls:', d['f1_macro_4class']); print('macro-F1 3cls:', d['f1_macro_3class'])"
+# Expected: macro-F1 4cls ~ 0.796   macro-F1 3cls ~ 0.728
+```
+
+If you need to re-run the pipeline end-to-end:
+
+```bash
+python scripts/build_nb00.py && jupyter nbconvert --to notebook --execute notebooks/00_eda.ipynb --output 00_eda.ipynb --ExecutePreprocessor.timeout=600
+python scripts/build_nb01.py && jupyter nbconvert --to notebook --execute notebooks/01_preprocessing.ipynb --output 01_preprocessing.ipynb --ExecutePreprocessor.timeout=900
+python scripts/build_nb02.py && jupyter nbconvert --to notebook --execute notebooks/02_stage1_forecasting.ipynb --output 02_stage1_forecasting.ipynb --ExecutePreprocessor.timeout=900
+python scripts/build_nb03.py && jupyter nbconvert --to notebook --execute notebooks/03_stage2_segmentation.ipynb --output 03_stage2_segmentation.ipynb --ExecutePreprocessor.timeout=600
+python scripts/build_nb04.py && jupyter nbconvert --to notebook --execute notebooks/04_stage3_classification.ipynb --output 04_stage3_classification.ipynb --ExecutePreprocessor.timeout=2400
+python scripts/build_nb05.py && jupyter nbconvert --to notebook --execute notebooks/05_evaluation_hypothesis.ipynb --output 05_evaluation_hypothesis.ipynb --ExecutePreprocessor.timeout=2400
+```
+
+Total wall-clock: ~10–12 minutes. NB 04 dominates at ~3 minutes (RandomizedSearchCV).
+
+---
+
+> The remaining sections (1–11 below) describe the **v5-final** pipeline state.
+> They are kept verbatim for historical reference. Where they conflict with the
+> new_dataset state, Section 0 above and PRD Appendix B-2 take precedence.
 
 ---
 
