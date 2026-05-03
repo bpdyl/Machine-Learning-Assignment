@@ -45,8 +45,8 @@ default_idx = next((i for i, d in enumerate(dates)
 
 f1, f2 = st.columns([2, 3])
 with f1:
-    store = st.selectbox("Store", store_options,
-                         index=0, help="40 stores in the cohort.")
+    store = st.selectbox("Store", store_options, index=0,
+                         help=f"{len(store_options)} stores in the cohort.")
 with f2:
     as_of = st.select_slider(
         "As-of date",
@@ -60,7 +60,8 @@ m1, m2, m3 = st.columns(3)
 m1.metric("Cluster", f"{store_meta['cluster_archetype']}",
           help=f"K-Means cluster {int(store_meta['cluster_label'])}")
 m2.metric("9-strata cell", f"{store_meta['strata_label']}")
-m3.metric("Total revenue (train+test)", fmt_money(store_meta["total_revenue"]))
+m3.metric("SKU breadth", f"{int(store_meta.get('sku_breadth', 0))}",
+          help="Number of distinct SKUs sold by this store in the cohort.")
 
 df = predictions_at_date(as_of)
 df = df[df["Store"] == store].copy()
@@ -90,7 +91,8 @@ fig = px.scatter(
     size=scatter_df["revenue_contribution"].fillna(0).clip(lower=1),
     size_max=22,
     hover_data={
-        "Product No": True, "Product Division": True,
+        "Product No": True,
+        "Product Category": True if "Product Category" in scatter_df.columns else False,
         "DOS": ":.1f", "trend_ratio": ":.2f",
         "qty_on_hand_clean": True, "DOS_clipped": False,
         "markdown_proxy": ":.2f", "revenue_contribution": ":,.0f",
@@ -180,8 +182,8 @@ with right:
         height=400,
     )
     st.plotly_chart(radar, width='stretch')
-    st.caption("All values are z-scored across the 40 stores (0 = mean, "
-               "±1 = one standard deviation).")
+    st.caption(f"All values are z-scored across the {len(feats)} stores "
+               "(0 = mean, ±1 = one standard deviation).")
 
 
 # ---------------------------------------------------------------------------
@@ -201,9 +203,10 @@ sku_table = sku_table.assign(
         axis=1),
 )
 
+cat_col = "Product Category" if "Product Category" in sku_table.columns else "Product Division"
 display_cols = {
     "Product No": "SKU",
-    "Product Division": "Division",
+    cat_col: "Category",
     "predicted_quadrant": "Quadrant",
     "DOS": "DOS",
     "trend_ratio": "Trend",
@@ -212,7 +215,7 @@ display_cols = {
     "unit_price": "Unit Price",
     "Action": "Recommended Action",
 }
-sku_table = sku_table[list(display_cols)].rename(columns=display_cols)
+sku_table = sku_table[[c for c in display_cols if c in sku_table.columns]].rename(columns=display_cols)
 
 st.dataframe(
     sku_table.sort_values(["Quadrant", "DOS"]),

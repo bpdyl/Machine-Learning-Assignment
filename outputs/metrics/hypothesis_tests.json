@@ -1,76 +1,62 @@
 {
-  "H1_derived_vs_raw": {
-    "control_features_replaced": [
+  "h1": {
+    "engineered_features": [
       "forecast_7d",
       "DOS",
       "velocity",
       "trend_ratio",
-      "variability"
+      "variability",
+      "trail_90d_return_rate",
+      "trail_90d_markdown_share",
+      "trail_90d_anomaly_rate",
+      "inventory_age_days",
+      "days_since_sale_clipped",
+      "DISCOUNT_PCT",
+      "IS_PROMO"
     ],
-    "control_macro_f1": 0.46971231069610886,
-    "delta": -0.023883760804835674,
-    "delta_ci_high": -0.02150052595484657,
-    "delta_ci_low": -0.026374073671972267,
-    "delta_mean": -0.023854492088872904,
-    "n_features_control": 23,
-    "n_features_treatment": 20,
-    "p_value_two_sided": 0.0,
-    "significant_at_0_05": true,
-    "treatment_features_inserted": [
-      "qty_on_hand_clean",
-      "rolling_mean_28"
+    "raw_features": [
+      "inventory_age_days",
+      "days_since_sale_clipped",
+      "DISCOUNT_PCT",
+      "IS_PROMO"
     ],
-    "treatment_macro_f1": 0.4458285498912732
+    "engineered_f1_macro": 0.7611161815395303,
+    "raw_f1_macro": 0.5233614169325946,
+    "delta_f1_macro": 0.23775476460693568,
+    "engineered_f1_macro_3class": 0.6814882420527071,
+    "raw_f1_macro_3class": 0.3644818892434594,
+    "delta_f1_macro_3class": 0.31700635280924766
   },
-  "H2_clusters_vs_strata": {
-    "control_features": [
+  "h2": {
+    "cluster_features": [
       "cluster_0",
       "cluster_1",
       "cluster_2"
     ],
-    "control_macro_f1": 0.46971231069610886,
-    "delta": 0.0008250568340519293,
-    "delta_ci_high": 0.001830374638961163,
-    "delta_ci_low": -0.00018968823684439306,
-    "delta_mean": 0.0008389400108030397,
-    "p_value_two_sided": 0.122,
-    "significant_at_0_05": false,
-    "treatment_features": [
-      "strata_High | MD-High",
-      "strata_High | MD-Low",
-      "strata_High | MD-Med",
-      "strata_Low | MD-High",
-      "strata_Low | MD-Low",
-      "strata_Low | MD-Med",
-      "strata_Med | MD-High",
-      "strata_Med | MD-Low",
-      "strata_Med | MD-Med"
+    "strata_features": [
+      "strata_vol1_md1",
+      "strata_vol1_md2",
+      "strata_vol1_md3",
+      "strata_vol2_md1",
+      "strata_vol2_md2",
+      "strata_vol2_md3",
+      "strata_vol3_md1",
+      "strata_vol3_md2",
+      "strata_vol3_md3"
     ],
-    "treatment_macro_f1": 0.4705373675301608
+    "cluster_f1_macro": 0.7836231239150889,
+    "strata_f1_macro": 0.7997031264095528,
+    "delta_f1_macro": -0.01608000249446384,
+    "cluster_f1_macro_3class": 0.7114974985534519,
+    "strata_f1_macro_3class": 0.7329375018794037,
+    "delta_f1_macro_3class": -0.02144000332595175
   },
-  "H3_joint_vs_binaries": {
-    "control_macro_f1": 0.46971231069610886,
-    "delta": -0.0009888279930047594,
-    "delta_ci_high": 0.0004647552381497817,
-    "delta_ci_low": -0.0025472420639054763,
-    "delta_mean": -0.0010051869598286414,
-    "n_both_fire_test": 133,
-    "n_phase_out_predicted": 98,
-    "p_value_two_sided": 0.168,
-    "significant_at_0_05": false,
-    "tie_break_rule": "predict Phase Out iff prob_markdown > prob_stockout when both binaries fire",
-    "treatment_macro_f1": 0.4687234827031041
-  },
-  "methodology": {
-    "bootstrap_n_resamples": 1000,
-    "control_definition": "production NB 04 RF on cluster arm with full Stage-1-derived features",
-    "hyperparameters_locked": {
-      "max_depth": 10,
-      "max_features": "sqrt",
-      "min_samples_leaf": 20,
-      "n_estimators": 100
-    },
-    "note": "Hyperparameters held fixed across all H-test arms to isolate the feature-set effect.",
-    "random_seed": 42
+  "h3": {
+    "joint_f1_macro": 0.7960797497329445,
+    "split_f1_macro": 0.7632733350143207,
+    "delta_f1_macro": 0.03280641471862378,
+    "joint_f1_macro_3class": 0.7281063329772594,
+    "split_f1_macro_3class": 0.6843644466857609,
+    "delta_f1_macro_3class": 0.043741886291498444
   }
 }

@@ -20,6 +20,7 @@ import streamlit as st
 from config import (
     APP_TITLE, DEFAULT_AS_OF_DATE, PAGE_ICON,
     QUADRANT_COLOURS, QUADRANT_DESCRIPTIONS, QUADRANT_ORDER,
+    TRAIN_END_DATE, TEST_END_DATE,
 )
 from helpers import (
     available_test_dates, fmt_money,
@@ -106,7 +107,8 @@ if pair_at_date.empty:
 predicted_q = pair_at_date.iloc[0]["predicted_quadrant"]
 prob_col = f"prob_{predicted_q.lower().replace(' ', '_')}"
 confidence = float(pair_at_date.iloc[0].get(prob_col, np.nan))
-division = pair_at_date.iloc[0].get("Product Division", "—")
+category = (pair_at_date.iloc[0].get("Product Category")
+            or pair_at_date.iloc[0].get("Product Division", "-"))
 
 p1, p2, p3 = st.columns([2, 2, 4])
 p1.markdown(
@@ -118,7 +120,7 @@ p1.markdown(
 )
 p2.metric("Confidence", f"{confidence:.2f}" if not np.isnan(confidence) else "—",
           help=f"Probability assigned to the predicted quadrant ({predicted_q}).")
-p3.markdown(f"**Division:** {division}  ·  **Recommended action:** "
+p3.markdown(f"**Category:** {category}  ·  **Recommended action:** "
             f"{recommended_action(predicted_q)}")
 
 st.caption(QUADRANT_DESCRIPTIONS.get(predicted_q, ""))
@@ -140,9 +142,7 @@ if daily.empty or forecast.empty:
     st.stop()
 
 stockout_mask = daily["qty_on_hand_clean"].fillna(1) == 0
-markdown_mask = (daily["is_clearance"].fillna(0).astype(int)
-                 + daily["is_markdown_tier_1"].fillna(0).astype(int)
-                 + daily["is_markdown_tier_2"].fillna(0).astype(int)) > 0
+markdown_mask = daily["is_clearance"].fillna(0).astype(int) > 0
 
 ts_fig = make_subplots(specs=[[{"secondary_y": True}]])
 ts_fig.add_trace(
@@ -214,8 +214,8 @@ def _vline_with_label(fig, ts: pd.Timestamp, label: str):
     )
 
 
-train_end = pd.to_datetime("2025-12-22")  # PRD §6.2
-test_end = pd.to_datetime("2026-02-21")
+train_end = pd.to_datetime(TRAIN_END_DATE)
+test_end = pd.to_datetime(TEST_END_DATE)
 _vline_with_label(ts_fig, train_end, "Train end")
 _vline_with_label(ts_fig, test_end, "Test end")
 
@@ -298,8 +298,16 @@ snap = feats[(feats["Store"].astype(str) == store)
              & (feats["Product No"].astype(str) == sku)
              & (feats["Transaction Date"] == pd.to_datetime(as_of))]
 if snap.empty:
-    st.info("No feature row for this date — pick a Monday in the test window.")
+    st.info("No feature row for this date — pick a date in the test window.")
 else:
+    rec = snap.iloc[0]
+    cluster_cols = [c for c in snap.columns if c.startswith("cluster_")]
+    cluster_id = next((int(c.split("_")[1]) for c in cluster_cols
+                       if rec.get(c) == 1), None)
+    strata_cols = [c for c in snap.columns if c.startswith("strata_")]
+    strata_id = next((c.replace("strata_", "") for c in strata_cols
+                      if rec.get(c) == 1), None)
+
     snap_cols = [
         ("DOS", "Days of supply"),
         ("velocity", "Velocity (units/day)"),
@@ -309,33 +317,37 @@ else:
         ("trail_90d_return_rate", "Trailing 90d return rate"),
         ("trail_90d_anomaly_rate", "Trailing 90d anomaly rate"),
         ("inventory_age_days", "Inventory age (days)"),
-        ("cluster_label", "Cluster"),
-        ("strata_label", "Strata cell"),
+        ("days_since_sale_clipped", "Days since last sale"),
+        ("DISCOUNT_PCT", "Discount %"),
     ]
-    rec = snap.iloc[0]
 
     def _fmt(col, val):
         if pd.isna(val):
             return "—"
         if col in {"DOS", "velocity", "trend_ratio", "variability",
                    "trail_90d_markdown_share", "trail_90d_return_rate",
-                   "trail_90d_anomaly_rate"}:
+                   "trail_90d_anomaly_rate", "DISCOUNT_PCT"}:
             try:
                 return f"{float(val):.3f}"
             except (TypeError, ValueError):
                 return str(val)
-        if col == "inventory_age_days" or col == "cluster_label":
+        if col in {"inventory_age_days", "days_since_sale_clipped"}:
             try:
                 return str(int(val))
             except (TypeError, ValueError):
                 return str(val)
         return str(val)
 
-    snap_df = pd.DataFrame([
+    rows = [
         {"Feature": label,
          "Value": _fmt(col, rec[col] if col in snap.columns else np.nan)}
         for col, label in snap_cols
-    ])
+    ]
+    rows.append({"Feature": "Cluster",
+                 "Value": str(cluster_id) if cluster_id is not None else "—"})
+    rows.append({"Feature": "Strata cell",
+                 "Value": strata_id if strata_id is not None else "—"})
+    snap_df = pd.DataFrame(rows)
     st.dataframe(snap_df, width='stretch', hide_index=True)
 
 

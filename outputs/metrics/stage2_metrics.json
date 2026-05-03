@@ -1,164 +1,47 @@
 {
-  "cluster_vs_strata": {
-    "crosstab": {
-      "0": {
-        "High | MD-High": 1,
-        "High | MD-Low": 5,
-        "High | MD-Med": 3,
-        "Low | MD-High": 0,
-        "Low | MD-Low": 0,
-        "Low | MD-Med": 0,
-        "Med | MD-High": 0,
-        "Med | MD-Low": 0,
-        "Med | MD-Med": 0
-      },
-      "1": {
-        "High | MD-High": 3,
-        "High | MD-Low": 0,
-        "High | MD-Med": 1,
-        "Low | MD-High": 3,
-        "Low | MD-Low": 0,
-        "Low | MD-Med": 0,
-        "Med | MD-High": 5,
-        "Med | MD-Low": 0,
-        "Med | MD-Med": 0
-      },
-      "2": {
-        "High | MD-High": 0,
-        "High | MD-Low": 0,
-        "High | MD-Med": 0,
-        "Low | MD-High": 2,
-        "Low | MD-Low": 4,
-        "Low | MD-Med": 5,
-        "Med | MD-High": 0,
-        "Med | MD-Low": 5,
-        "Med | MD-Med": 3
-      }
-    },
-    "modal_cell_share": 0.125
+  "archetypes": {
+    "0": "balanced",
+    "1": "high-volume / markdown-heavy / volatile / returns-prone",
+    "2": "high-volume / full-price / volatile"
   },
-  "clusters": {
-    "archetype_map": {
-      "0": "high-volume, low-promo-lift",
-      "1": "high-markdown, promo-driven",
-      "2": "narrow-assortment, steady"
+  "centroids_z": {
+    "0": {
+      "markdown_intensity": -0.0559,
+      "mean_weekly_volume": -0.3593,
+      "promo_lift": -0.0474,
+      "return_rate": -0.1043,
+      "sku_breadth": -0.2713,
+      "velocity_sd": -0.2999
     },
-    "centroids_original_space": {
-      "0": {
-        "markdown_intensity": 0.037,
-        "mean_weekly_sales": 82.0988,
-        "promo_lift_ratio": 0.3351,
-        "return_rate": 0.0557,
-        "sku_breadth": 1009.8889,
-        "velocity_std": 10.8935
-      },
-      "1": {
-        "markdown_intensity": 0.0689,
-        "mean_weekly_sales": 71.4414,
-        "promo_lift_ratio": 0.5277,
-        "return_rate": 0.0572,
-        "sku_breadth": 1004.1667,
-        "velocity_std": 10.5361
-      },
-      "2": {
-        "markdown_intensity": 0.0392,
-        "mean_weekly_sales": 44.848,
-        "promo_lift_ratio": 0.3828,
-        "return_rate": 0.0632,
-        "sku_breadth": 636.7368,
-        "velocity_std": 6.9564
-      }
+    "1": {
+      "markdown_intensity": 3.2999,
+      "mean_weekly_volume": 2.3149,
+      "promo_lift": 1.334,
+      "return_rate": 3.3156,
+      "sku_breadth": -0.9172,
+      "velocity_sd": 4.7044
     },
-    "k": 3,
-    "sizes": {
-      "0": 9,
-      "1": 12,
-      "2": 19
+    "2": {
+      "markdown_intensity": -0.6345,
+      "mean_weekly_volume": 2.2225,
+      "promo_lift": -0.0494,
+      "return_rate": -0.2358,
+      "sku_breadth": 2.5664,
+      "velocity_sd": 0.9314
     }
   },
-  "inputs": {
-    "date_range": [
-      "2025-06-29",
-      "2025-12-27"
-    ],
-    "stores": 40,
-    "train_rows": 1754961
+  "chosen_k": 3,
+  "inertias": {
+    "2": 118.0099053862841,
+    "3": 75.72144618104416,
+    "4": 44.263362266474175
   },
-  "outputs": {
-    "kmeans_model": "outputs\\models\\kmeans_model.joblib",
-    "scaler": "outputs\\models\\scaler_stores.joblib",
-    "store_clusters_csv": "outputs\\predictions\\store_clusters.csv",
-    "store_features_csv": "outputs\\features\\store_features.csv"
-  },
-  "pca": {
-    "explained_variance_ratio": [
-      0.5127810360961231,
-      0.2885014595668212
-    ],
-    "loadings": {
-      "PC1": {
-        "markdown_intensity": 0.1854,
-        "mean_weekly_sales": 0.537,
-        "promo_lift_ratio": 0.1509,
-        "return_rate": -0.2686,
-        "sku_breadth": 0.5488,
-        "velocity_std": 0.5303
-      },
-      "PC2": {
-        "markdown_intensity": 0.6668,
-        "mean_weekly_sales": -0.1859,
-        "promo_lift_ratio": 0.685,
-        "return_rate": 0.1844,
-        "sku_breadth": -0.0144,
-        "velocity_std": -0.1315
-      }
-    }
-  },
-  "selection": {
-    "best_silhouette": 0.3119600516343527,
-    "best_wcss": 109.91162904659585,
-    "k_range": [
-      2,
-      3,
-      4,
-      5,
-      6,
-      7
-    ],
-    "k_selected": 3,
-    "min_acceptable_silhouette": 0.3,
-    "selection_rule": "PRD-preferred fallback: argmax(silhouette) in k\u2208[3, 4, 5] with sil\u22650.3 \u2192 k=3",
-    "silhouette": [
-      0.3638885656166787,
-      0.3119600516343527,
-      0.2936591724588686,
-      0.2936025607257964,
-      0.30187982501940974,
-      0.33126643506991316
-    ],
-    "target_silhouette": 0.45,
-    "wcss": [
-      143.35018197954886,
-      109.91162904659585,
-      87.09884591873085,
-      71.26835673371065,
-      61.32770388893507,
-      50.33027468584256
-    ]
-  },
-  "strata_baseline": {
-    "cell_counts": {
-      "High | MD-High": 4,
-      "High | MD-Low": 5,
-      "High | MD-Med": 4,
-      "Low | MD-High": 5,
-      "Low | MD-Low": 4,
-      "Low | MD-Med": 5,
-      "Med | MD-High": 5,
-      "Med | MD-Low": 5,
-      "Med | MD-Med": 3
-    },
-    "cells_populated": 9,
-    "definition": "volume_tercile(total_revenue) | MD-markdown_tercile(markdown_share)"
+  "k_selection_rule": "prd_preferred_meets_threshold",
+  "min_silhouette": 0.25,
+  "n_strata_populated": 9,
+  "silhouettes": {
+    "2": 0.5387758503875159,
+    "3": 0.5081771532483195,
+    "4": 0.5347046117575441
   }
 }

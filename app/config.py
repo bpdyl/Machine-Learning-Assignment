@@ -48,17 +48,23 @@ PRD_TARGETS: dict[str, float] = {
 }
 
 # --- Quadrant interpretation strings -------------------------------------
+# Phase Out semantics changed in the new_dataset branch: it is no longer the
+# joint-event tie-breaker, but an intent flag (no receipt 180d AND no sale 60d).
 QUADRANT_DESCRIPTIONS: dict[str, str] = {
     "Healthy":        "Inventory will sell through naturally. No action required.",
-    "Replenish Now":  "Low inventory + rising demand. Place a replenishment order.",
-    "Clearance Risk": "High inventory + falling demand. Markdown to clear.",
-    "Phase Out":      "Low inventory + falling demand. Let the SKU bleed out — do not restock.",
+    "Replenish Now":  "Stocked-out in the next 14 days but the SKU is still operationally active. Place a replenishment order.",
+    "Clearance Risk": "Will hit clearance status in the next 60 days. Apply markdown to accelerate sell-through.",
+    "Phase Out":      "No restock in 180+ days AND no sales in 60+ days. The SKU is being phased out — let inventory drain.",
 }
 
 # --- Default selection ---------------------------------------------------
-DEFAULT_AS_OF_DATE = "2026-02-21"
-TEST_START_DATE = "2025-12-28"
-TEST_END_DATE = "2026-02-21"
+# Test window: 2026-01-01 → 2026-02-19 (50 days, weekly-sampled)
+DEFAULT_AS_OF_DATE = "2026-02-18"
+TEST_START_DATE = "2026-01-01"
+TEST_END_DATE = "2026-02-19"
+
+# --- Train/test boundaries (for time-series chart vlines) ----------------
+TRAIN_END_DATE = "2025-12-31"
 
 # --- Display constants ---------------------------------------------------
 TOP_N_ACTION_TABLE = 15

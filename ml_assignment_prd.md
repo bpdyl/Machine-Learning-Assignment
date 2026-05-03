@@ -860,3 +860,94 @@ The following design choices were left open in the original proposal and are now
 | Dashboard "Replenish Now" $ exposure formula | **`hist_velocity × 14 × unit_price`**, falling back to `forecast_7d × 2 × unit_price` when no available-stock history exists | The literal "lost-sales = unmet next-7d demand" reading collapses to ≈ $0 because Replenish-Now items are often currently stocked out, which drives recent observed velocity and `forecast_7d` toward zero. The dashboard therefore uses each pair's historical mean daily `net_qty` on days with `qty_on_hand_clean > 0`, projected over a 14-day reorder cycle. Unit price is resolved from the latest non-zero inventory price and falls back to realised sale price (`net_revenue / net_qty`). At the demo date this yields a non-zero lost-sales risk of about $6.9 K across 19 flagged pairs. Clearance Risk and Phase Out keep the literal "qty on hand × unit price" reading. |
 | Dashboard `add_vline` workaround | Use **`add_shape(type="line")` + `add_annotation`** for any vertical reference line whose `x` is a `pandas.Timestamp` | Plotly's `add_vline(x=<Timestamp>, annotation_text=…)` triggers `sum([Timestamp, Timestamp])` inside `shapeannotation.annotation_params_for_line`, which raises `TypeError: Addition/subtraction of integers and integer-arrays with Timestamp is no longer supported` on pandas ≥ 2.x. The shape + annotation pair produces the same visual without going through the broken code path. Documented so future page authors avoid the trap. |
 | Dashboard SKU Deep Dive smart defaults | The Store + SKU pickers default to the **highest-probability Replenish-Now pair on the most recent test date**; the date slider snaps to the latest date that pair has a prediction for | Most (Store, SKU) pairs have predictions on only 9 / 56 test dates (weekly Monday sampling, NB 04). Naïve defaults — first store alphabetically + first SKU at that store + last test date — almost always land on a "no prediction available" combination, which is technically handled by the fallback but undersells the page on first impression. Surfacing the most operationally-interesting pair on landing is a stronger demo. |
+
+## Appendix B-2 — Decisions after `new_dataset` branch port (2026-04-29)
+
+The `v5-final` tag preserves the snapshot above. After re-acquiring a longer (2.3 yr) Apparel-only cohort with corrected lifecycle columns, the following decisions **supersede** the corresponding entries in Appendix B. Anything not listed here remains as locked above.
+
+| Decision | New lock | Rationale |
+|---|---|---|
+| **Input substrate** | Single `data/sales_txn.parquet` at daily (Store, SKU, Date) grain — 491,857 rows × 25 cols, 29 stores × 338 SKUs, 2023-12-31 → 2026-04-20 (~2.3 yr), Apparel & Footwear only. | Replaces the v5 two-table CSV approach (sales × inventory SCD2). The new substrate is pre-densified, pre-trimmed (per-store Pareto top + tiered activity floors), and anonymised. SCD2 alignment, sentinel End-Date handling, and cross-table integrity work all become irrelevant. |
+| **Data-quality remediations (NB 01)** | Four fixes applied in `data_io.load_sales_txn`: (1) clip `LATEST_OH_QTY` to `[0, ∞)`; (2) clip `DISCOUNT_PCT` to `[0, 1]`; (3) fill `DAYS_SINCE_RECEIPT` / `DAYS_SINCE_SALE` nulls with sentinel 9999; (4) re-derive `IS_PHASING_OUT` from corrected days-since columns. | Pre-fix audit (16.5 % null / out-of-range values across these four fields) was traceable to the data-export tool. The IO layer is the canonical entry point for every notebook so downstream code never sees the raw, inconsistent values. |
+| **Phase-Out label definition** | **Intent-based flag** `(DAYS_SINCE_RECEIPT > 180) AND (DAYS_SINCE_SALE > 60)`. Tightened from the data-export's raw 90/30 thresholds (which gave 23 % base rate) to 180/60 (≈ 16 % base rate). | The longer cohort exposes inventory cycles of 6–12 months rather than the seasonal fashion timing v5 assumed. The 180/60 cutoff produces an operationally meaningful "this SKU has been forgotten" signal at a base rate that is trainable but not dominant. |
+| **4-class assignment rule** | **Phase-Out-dominant**: assign `Phase Out` first if `IS_PHASING_OUT == True`; otherwise `Replenish Now` if `stockout_14d`; otherwise `Clearance Risk` if `markdown_60d`; otherwise `Healthy`. | Replaces the v5 joint-event tie-breaker (`first_markdown_date < first_stockout_date`). The new flag is a present-state signal, so prioritising it captures the operational answer ("this SKU is being phased out, do nothing"). The joint-event tie-breaker is no longer required. |
+| **Markdown signal column** | `STOCK_STATUS == 'C'` (Clearance status). | `SALES_TYPE == 'MD'` is essentially absent in this cohort (0.014 %). The cohort EDA confirmed `STOCK_STATUS == 'C'` carries the 9.95 % markdown signal. |
+| **Train / test / tail anchors** | Warmup 2023-12-31 → 2024-07-01; **Train 2024-07-01 → 2026-01-01** (~18 months); Test 2026-01-01 → 2026-02-20 (~50 days); Tail 2026-02-20 → 2026-04-20 (~60 days, label-window buffer). | The 2.3-yr cohort lets us stretch the train window from 6 months (v5) to 18 months. Test and tail are sized to give every test observation a complete 60-day forward window for markdown labels. |
+| **Stage 1 success** | **Achieved**: dense-tier RMSE lift = **36.1 %**, overall = **28.9 %** vs per-pair-mean baseline. Best Ridge α = 50. Threshold for primary ≥ 15 % is comfortably cleared. | The longer training history and cleaner data dramatically improve Stage 1 lift vs v5's 3.1 % overall. Sparse pairs still report 0 % (per-pair-mean by construction) but the dense tier (616 of 851 pairs) now contributes substantial lift. |
+| **Stage 2 silhouette / k** | **k = 3 selected, silhouette = 0.508** (PRD-preferred fallback rule fires on threshold ≥ 0.25). v5 silhouette was 0.312 at the same k. | Smaller cohort (29 stores vs 40) with sharper structure differences (per-store Pareto trimming kept higher-quality stores) yields cleaner clustering. Cluster distribution is imbalanced (25/1/3) — most stores are operationally similar, distinct outliers at the high-volume end. |
+| **Stage 3 macro-F1** | **Achieved**: 4-class macro-F1 = **0.795** (CI 0.775 – 0.815); 3-class macro-F1 = **0.774** (CI 0.753 – 0.794); weighted F1 = **0.894**. PRD primary 0.78 cleared, minimum 0.65 cleared. | Headline metric. Below the per-class breakdown is more nuanced — see the Phase-Out leakage note below. |
+| **Phase-Out class — known leakage** | Phase Out F1 = **1.000 (perfect)** because the label is an algorithmic function of `DAYS_SINCE_RECEIPT` and `DAYS_SINCE_SALE`, both of which appear in the feature matrix as `inventory_age_days` and `days_since_sale_clipped`. | This is not a bug — the operational definition of Phase Out *is* the formula, so the model correctly recovers it. We document this transparently and quote the **3-class macro-F1 (0.774)** as the more meaningful "differentiation" metric, alongside the 4-class headline. The PRD's Phase-Out low-support handling clause is no longer needed (754 test cases, vs 14 in v5). |
+| **Replenish-Now recall** | At default τ = 0.5: recall = **0.27**, precision = **0.89**, F1 = **0.41**. Threshold sweep finds **best τ = 0.30** (macro-F1 maximised). Below PRD primary 0.80, below minimum 0.60. | The single dimension where the new pipeline materially trails the PRD targets. Two structural reasons: (a) once the dominant Phase-Out class absorbs items with no recent receipt and no recent sales, the residual Replenish-Now pool is pairs with active history *and* forward stockout — a smaller, harder-to-predict subset; (b) Stage 1 forecast contributes only ~2 % MDI to Stage 3 (vs > 30 % for `days_since_sale_clipped`), suggesting future work could improve Stage 1's signal at sparse pairs. The dashboard surfaces a threshold tuner so operators can dial up recall at precision cost. |
+| **No SMOTE** | Confirmed locked. With 12,335 Phase-Out and 754 Phase-Out test rows, the v5 motivation (37 train rows) no longer applies, but `class_weight='balanced_subsample'` is sufficient and SMOTE adds no measured benefit. | Avoids the imblearn pipeline complexity entirely; runtime stays at ~3 minutes for the full RandomizedSearchCV. |
+| **H1 — engineered vs raw** | **Significant: engineered features beat raw with Δ macro-F1 = +0.238 (4-class) / +0.317 (3-class)**. | Strongest hypothesis result of the project. The trailing-90-day rolling features and target-encoded category features carry most of the lift. The result is so large because the "raw" baseline is severely impoverished (only 4 features) — the engineered set adds 30+ informative features. |
+| **H2 — clusters vs strata** | **Not significant**: clusters trail strata by Δ = −0.016 (4-class) / −0.021 (3-class). Strata baseline wins narrowly. | Same finding as v5: at 29-store cohort size, the data-driven KMeans labels do not measurably out-perform the simple 9-cell volume × markdown tercile baseline. The dashboard reports both groupings honestly. |
+| **H3 — joint 4-class vs split binaries** | **Joint slightly preferred**: Δ = +0.033 (4-class) / +0.044 (3-class) in favour of joint. | The joint formulation is locked for operational simplicity (one model, one threshold, one tie-breaker). The new (Phase-Out-dominant) tie-break makes the comparison fairer than v5 — no proxy is needed. |
+| **Threshold tuning** | **Best τ = 0.30 for Replenish Now** (default 0.5 leaves recall at 0.27). Macro-F1 maximised at τ = 0.30. | Recommended dashboard default. |
+| **Removed v5 outputs** | The old SCD2-related figures (`07_inventory_scd2.png`, `10_droprate_decomposition.png`), the per-division F1 plot, the v5 NB 01 alignment outcome figure, and similar artefacts that no longer apply are removed from `outputs/figures/`. The corresponding numeric keys in metric JSON files are dropped or replaced by their new-cohort equivalents. | Keeping stale figures alongside the new ones would mislead anyone reading the report. The `archived/v5_backup/` snapshot still has the v5 files for reference. |
+
+## Appendix C — Comparative analysis & model selection (NB 06, 2026-04-29)
+
+NB 06 (`notebooks/06_comparative_analysis.ipynb`) benchmarks the chosen model at each pipeline stage against course-catalogue alternatives (DT, KNN, LoR, LiR, LDA, NB, RF, K-Means, PCA) using the same train/test split, the same feature matrix, and the same `RandomizedSearchCV` budget (10 iterations, `TimeSeriesSplit(n_splits=3)`, `f1_macro` for classification, `neg_root_mean_squared_error` for regression). All numbers are persisted to `outputs/metrics/comparative_analysis.json` and rendered on the dashboard's *Model Comparison* page.
+
+### C.1 Stage 1 — Demand forecasting (regression on dense pairs)
+
+| Candidate | RMSE (test, dense) | MAE | Lift vs per-pair-mean baseline |
+|---|---:|---:|---:|
+| **Ridge (chosen)** | 0.375 | 0.183 | +36.11 % |
+| LinearRegression | 0.375 | 0.183 | +36.11 % |
+| RandomForest | 0.374 | 0.189 | +36.35 % |
+| Lasso | 0.378 | 0.190 | +35.51 % |
+| DecisionTree | 0.379 | 0.186 | +35.35 % |
+| KNN | 0.381 | 0.201 | +35.02 % |
+
+Reference baseline (per-pair training mean): RMSE = 0.587, MAE = 0.429.
+
+**Why Ridge?** Ridge ties LinearRegression to the third decimal in RMSE and MAE, and Random Forest beats it by only 0.001 (~0.24 % lift). Ridge is retained because (a) it has explicit L2 regularisation (Linear has none — important when feature collinearity grows with new features added later), (b) its prediction step is a single dot product (Random Forest must traverse 100+ trees per sample, materially slower in the dashboard's per-pair scoring path), and (c) coefficients are inspectable, which matters for the audit story. The +0.001 RMSE that Random Forest gains does not justify the loss of those three properties. SVR was excluded as intractable on 24 K dense rows under the fair-budget constraint.
+
+### C.2 Stage 2 — Store segmentation (clustering, k = 3)
+
+| Candidate | Silhouette (6-D) | Downstream macro-F1 (4-class) | In course |
+|---|---:|---:|:-:|
+| **K-Means (chosen)** | 0.508 | 0.785 | Yes |
+| PCA(2) + K-Means | 0.508 | 0.781 | Yes |
+| Agglomerative (Ward) | 0.569 | 0.785 | No |
+| Gaussian Mixture | 0.508 | 0.785 | No |
+| 9-strata baseline | −0.203 | 0.800 | Yes (deterministic) |
+
+Downstream macro-F1 is computed by retraining the locked Stage-3 Random Forest with the candidate's cluster one-hots (or the strata one-hots) replacing the current `cluster_*` features.
+
+**Why K-Means (k = 3)?** Three observations make the choice clear:
+
+1. K-Means, PCA-K-Means and GMM are **statistically equivalent on every metric** at this cohort size — silhouette identical at 0.508, downstream F1 within ±0.004. K-Means wins on parsimony.
+2. Agglomerative slightly outperforms K-Means on geometric separation (silhouette 0.569 vs 0.508) but draws **identical** downstream F1 (0.785). Hierarchical clustering is also out of the course catalogue, so we keep K-Means.
+3. The 9-strata baseline gets the highest downstream F1 (0.800 vs 0.785) but produces a **negative** silhouette — meaning the strata cells are not geometrically meaningful clusters; they're rank-bucket assignments. NB 05's H2 hypothesis test already concluded the K-Means vs strata difference is not statistically significant. K-Means wins on (a) interpretability via cluster centroids and (b) consistency with the unsupervised-learning section of the course.
+
+### C.3 Stage 3 — Risk classification (4-class, 60 K Healthy-downsampled training rows)
+
+| Candidate | Macro-F1 (4-class) | 95 % bootstrap CI | Macro-F1 (3-class) | Fit time |
+|---|---:|---|---:|---:|
+| **RandomForest (chosen)** | **0.792** | [0.771, 0.812] | 0.723 | 169 s |
+| DecisionTree | 0.744 | [0.723, 0.764] | 0.659 | 4.5 s |
+| LogisticRegression | 0.702 | [0.679, 0.723] | 0.634 | 90 s |
+| KNN | 0.699 | [0.676, 0.721] | 0.619 | 19 s |
+| LDA | 0.697 | [0.673, 0.718] | 0.646 | 4.8 s |
+| GaussianNB | 0.489 | [0.460, 0.513] | 0.458 | 1.7 s |
+
+CIs are 1,000-resample bootstrap on the locked test partition.
+
+**Why Random Forest?** This is the only stage where the comparison clearly favours the chosen model rather than ties. Random Forest's CI [0.771, 0.812] does **not overlap** with the next-best DecisionTree CI [0.723, 0.764] — a meaningful, not within-noise, separation. Specifically:
+
+- The **single Decision Tree** loses 0.048 macro-F1 vs the ensemble; the ensemble's variance reduction is doing real work on this feature set.
+- **Linear classifiers** (LoR, LDA) max out around 0.70 — the decision boundary is not linearly separable in this feature space (especially the four trailing-90-day fields and the discount-percent / segment-target-encoded interactions).
+- **KNN** matches LoR but does not beat the trees, even though its boundaries are non-parametric. Nearest-neighbour is also impractical at predict time when the dashboard scores 3 K test pairs against 80 K training rows.
+- **Gaussian NB** collapses to F1 = 0.49 — the class-conditional Gaussian assumption is badly violated by this feature mix (binary one-hots, target-encoded means, and skewed days-since fields).
+
+Kernel SVM was excluded as intractable on 60 K rows × 10 iterations × 3 folds; LoR's linear-margin result stands in for the linear-margin family.
+
+### C.4 Selection summary
+
+| Stage | Chosen | Margin over runner-up (test set) | Decisive criterion |
+|---|---|---|---|
+| 1 | Ridge | tied with LiR, −0.001 RMSE vs RF | parsimony + L2 regularisation + predict-time speed |
+| 2 | K-Means (k = 3) | tied with PCA+KMeans, GMM, Agglomerative | course coverage + interpretable centroids |
+| 3 | Random Forest | +0.048 macro-F1 vs DecisionTree (CI does not overlap) | only stage where the chosen model materially leads |

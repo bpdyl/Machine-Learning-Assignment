@@ -70,16 +70,14 @@ with c1:
         help="Move the slider to see how risk evolves through the test window.",
     )
 with c2:
-    selected_divs = st.multiselect(
-        "Divisions",
-        options=divs,
-        default=divs,
-        help="Filter all KPIs and tables to one or more divisions.",
+    # Single-division cohort (Apparel & Footwear) — show as info chip only.
+    st.markdown(
+        f"<div style='padding:10px 14px; border-radius:6px;"
+        f"background:#eef2ff; color:#3730a3; font-weight:600;"
+        f"margin-top:24px;'>Division: {' · '.join(divs)}</div>",
+        unsafe_allow_html=True,
     )
-
-if not selected_divs:
-    st.warning("Pick at least one division to populate the dashboard.")
-    st.stop()
+    selected_divs = list(divs)
 
 df = predictions_at_date(as_of, divisions=selected_divs)
 
@@ -166,9 +164,10 @@ with chart_left:
     st.plotly_chart(fig_donut, width='stretch')
 
 with chart_right:
-    st.subheader("Division Breakdown")
+    st.subheader("Category Breakdown")
+    cat_col = "Product Category" if "Product Category" in df.columns else "Product Division"
     bar_df = (
-        df.groupby(["Product Division", "predicted_quadrant"], observed=True)
+        df.groupby([cat_col, "predicted_quadrant"], observed=True)
         .size()
         .reset_index(name="count")
     )
@@ -176,7 +175,7 @@ with chart_right:
         bar_df["predicted_quadrant"], categories=QUADRANT_ORDER, ordered=True,
     )
     fig_bar = px.bar(
-        bar_df, x="Product Division", y="count",
+        bar_df, x=cat_col, y="count",
         color="predicted_quadrant", color_discrete_map=QUADRANT_COLOURS,
         category_orders={"predicted_quadrant": QUADRANT_ORDER},
         text_auto=True,
@@ -236,13 +235,14 @@ with rep_left:
         rep["Why"] = rep.apply(lambda r: _why_chip(r, "prob_replenish_now"), axis=1)
         rep["Action"] = rep.apply(
             lambda r: recommended_action("Replenish Now", r.get("DOS")), axis=1)
+        cat_col = "Product Category" if "Product Category" in rep.columns else "Product Division"
         table_rep = _action_table(
             rep,
             sort_cols=[("DOS", True), ("prob_replenish_now", False)],
             display_cols=[
                 ("Store", "Store"),
                 ("Product No", "SKU"),
-                ("Product Division", "Division"),
+                (cat_col, "Category"),
                 ("DOS", "DOS"),
                 ("trend_ratio", "Trend"),
                 ("prob_replenish_now", "Prob"),
@@ -272,13 +272,14 @@ with cl_right:
         cl["Why"] = cl.apply(lambda r: _why_chip(r, "prob_clearance_risk"), axis=1)
         cl["Action"] = cl.apply(
             lambda r: recommended_action("Clearance Risk"), axis=1)
+        cat_col = "Product Category" if "Product Category" in cl.columns else "Product Division"
         table_cl = _action_table(
             cl,
             sort_cols=[("prob_clearance_risk", False), ("value_at_risk", False)],
             display_cols=[
                 ("Store", "Store"),
                 ("Product No", "SKU"),
-                ("Product Division", "Division"),
+                (cat_col, "Category"),
                 ("qty_on_hand_clean", "Qty"),
                 ("value_at_risk", "Value"),
                 ("prob_clearance_risk", "Prob"),

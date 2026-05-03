@@ -1,119 +1,41 @@
 {
-  "anomaly_flags": {
-    "iqr_daily_propagated_pct": 0.46297181335533555,
-    "iqr_weekly_pct": 2.499783434603438,
-    "zscore_daily_propagated_pct": 0.019957988815879523,
-    "zscore_weekly_pct": 0.09900132414271041
+  "densification": {
+    "rows_after": 586084,
+    "rows_before": 491857,
+    "synthetic_pct": 16.077388224213593,
+    "synthetic_rows": 94227
   },
-  "base_rate_calibration": {
-    "markdown_60d_eligible_rows": 2274590,
-    "markdown_60d_pct_observed": 5.715491583098493,
-    "markdown_60d_pct_trimming_doc_claim": 3.8,
-    "stockout_14d_eligible_rows": 2274590,
-    "stockout_14d_pct_observed": 8.712471258556487,
-    "stockout_14d_pct_trimming_doc_claim": 5.06
+  "density_tier_counts": {
+    "dense": 616,
+    "sparse": 232
   },
-  "daily_aggregation": {
-    "daily_aggregated_rows": 123928,
-    "net_qty_negative_rows": 5688,
-    "net_qty_zero_rows": 1525,
-    "transaction_rows": 125751
+  "output_cols": 49,
+  "output_path": "outputs\\features\\daily_store_sku.parquet",
+  "output_rows": 586084,
+  "pairs": {
+    "active_days_p50": 578.0,
+    "n_pairs": 851,
+    "sale_events_p50": 33.0,
+    "span_days_p50": 772.0
   },
-  "daily_grain": {
-    "active_pairs": 50447,
-    "fill_rate_pct_median": 16.67,
-    "scaffold_rows": 2840396,
-    "window_days_mean": 56.304557258112474,
-    "window_days_median": 15.0
-  },
-  "inputs": {
-    "inventory_rows": 284755,
-    "sales_rows": 125751
-  },
-  "inventory_cleansing": {
-    "negative_qty_clipped": 1380,
-    "sentinel_snapshots": 22701
-  },
-  "lag_rolling_features": {
-    "rolling_mean_28": 1.803942199829172,
-    "rolling_mean_7": 1.803942199829172,
-    "rolling_std_28": 2.939330008021429,
-    "rolling_std_7": 2.939330008021429,
-    "sales_lag_1": 1.803942199829172,
-    "sales_lag_28": 27.66720168350606,
-    "sales_lag_7": 8.345459786946558
-  },
-  "output": {
-    "columns": [
-      "Store",
-      "Product No",
-      "Transaction Date",
-      "Product Division",
-      "Product Category",
-      "Product Subcategory",
-      "Product Segment",
-      "net_qty",
-      "net_revenue",
-      "gross_qty",
-      "return_qty",
-      "n_transactions",
-      "is_full_price",
-      "is_promo",
-      "is_clearance",
-      "is_markdown_tier_1",
-      "is_markdown_tier_2",
-      "Qty on hand",
-      "qty_on_hand_clean",
-      "Stock Unit Selling Price",
-      "Stock Unit Cost Price",
-      "Stocks Selling Amount",
-      "Cost of Stocks",
-      "inventory_status",
-      "inventory_carry_forward",
-      "carry_forward_days",
-      "sales_lag_1",
-      "sales_lag_7",
-      "sales_lag_28",
-      "rolling_mean_7",
-      "rolling_mean_28",
-      "rolling_std_7",
-      "rolling_std_28",
-      "sin_dow",
-      "cos_dow",
-      "sin_week",
-      "cos_week",
-      "sin_month",
-      "cos_month",
-      "anomaly_iqr",
-      "anomaly_zscore",
-      "split"
+  "remediation_audit": {
+    "days_since_receipt_nulls_filled": 81067,
+    "days_since_sale_nulls_filled": 5314,
+    "discount_pct_above_1_clipped": 3,
+    "discount_pct_below_0_clipped": 34,
+    "latest_oh_qty_negatives_clipped": 8261,
+    "phase_out_rate_after_remediation_pct": 16.408021030502766,
+    "phase_out_threshold_days": [
+      180,
+      60
     ],
-    "final_columns": 42,
-    "final_rows": 2615494,
-    "parquet_size_mb": 8.5
-  },
-  "snapshot_alignment": {
-    "before_earliest_dropped": 33412,
-    "carry_forward": 59720,
-    "carry_forward_days_max": 283,
-    "carry_forward_days_mean": 31.923476222371065,
-    "covered": 2555774,
-    "gap_in_range_dropped": 184614,
-    "kept_pct": 92.08,
-    "pair_missing_dropped": 6876,
-    "scaffold_rows": 2840396,
-    "zero_fill_rows": 2501623
+    "rows": 491857
   },
   "split_counts": {
-    "tail": 281547,
-    "test": 519629,
-    "train": 1754961,
-    "warmup": 59357
+    "tail": 25416,
+    "test": 24800,
+    "train": 400200,
+    "warmup": 135668
   },
-  "split_share_pct": {
-    "tail": 10.76,
-    "test": 19.87,
-    "train": 67.1,
-    "warmup": 2.27
-  }
+  "train_window_days": 549
 }
