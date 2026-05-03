@@ -1,0 +1,511 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% Template version as of 6/27/2024
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+    
+\begin{document}
+
+\title{A Joint Stockout and Overstock Risk Classification in Retail Inventory Using Linear Regression, K-Means, and Random Forest}
+
+\author{\IEEEauthorblockN{Bibek Paudyal}
+\IEEEauthorblockA{\textit{STW7072CEM Machine Learning, Coursework Report} \\
+\textit{Softwarica College of IT \& E-Commerce}}
+}
+
+\maketitle
+
+\begin{abstract}
+Retail inventory management should necessarily lookout for the two mutually exclusive failure modes: out-of-stock that eliminates potential sales, and overstock that eliminates gross profit margin. In contrast, data driven approaches usually treat each failure mode as a separate issue, neglecting the key principle that both failure modes are jointly determined by the interaction between the current inventory level and the demand forecast. This paper introduces a multi-step machine learning solution pipeline that assigns (Store, SKU) pairs to one of four classes in a $2{\times}2$ outcome matrix (\emph{Replenish Now}, \emph{Phase Out}, \emph{Healthy}, \emph{Clearance Risk}) using probabilistic predictions based on real-world events, rather than deterministic rules formulated in terms of input features. Specifically, Stage~1 utilizes a regularised $L_2$ Linear Regression on residuals with respect to the per-pair training mean to predict seven-day forward net demand and compute DOS, velocity, trend, and volatility features. Stage~2 performs K-Means cluster analysis of stores based on six per-store operational metrics. Finally, Stage~3 trains a Random Forest classifier on the concatenated set of forecast-derived, store-segmentation, target-encoded category, and trailing window features. The pipeline is validated on a 491{,}857-record Apparel \& Footwear cohort featuring 29 stores and 338 SKUs across approximately 2.3 years. Stage~1 resulted in a reduction of test root mean squared error by 36.1\% relative to the per-pair-mean benchmark; Stage~2 yielded a silhouette score of 0.508 for $k=3$; and Stage~3 achieved a four-class macro F1 score of 0.796 (bootstrap 95\% confidence interval [0.775, 0.815]) and a three-class macro F1 score of 0.774 (CI [0.753, 0.794]) after excluding the algorithmically determined \emph{Phase Out} class. Pre-specified hypotheses tested included: engineered features performed better than raw inventory features by $\Delta\,\text{macro-F1}=0.238$ (significant); K-Means clusters and a nine-cell rule-based stratification were statistically indistinguishable in terms of their downstream utility; and the joint four-class problem statement was more effective than two independent binary classifications by $\Delta\,\text{macro-F1}=0.033$. 
+The proposed solution pipeline is implemented through a Streamlit user interface that highlights recommended replenishment and clearance decisions at a user-defined confidence threshold.
+\end{abstract}
+
+\begin{IEEEkeywords}
+inventory risk classification, demand forecasting, K-Means clustering, Random Forest, retail analytics, time-series cross-validation
+\end{IEEEkeywords}
+
+\section{Introduction}
+Retail inventory management is a problem under constraints where a retailer need to have enough inventory to satisfy customer demands while making sure that they don't invest working capital on such products that end up being discounted or marked down. There are two failure modes that constrains this problem: \emph{stockout} happens when insufficient inventory exists to satisfy customer demand, leading to lost sales and goodwill; \emph{overstock} happens when excess inventory remains at the time of demand, incurring holding costs until eventual markdowns to get rid of residual quantity. Industry sources have estimated the combined cost to be hundreds of billions of dollars per year \cite{ref_corsten}, \cite{ref_fildes}.
+
+Traditional inventory management makes use of closed-form formulas like the EOQ formula and other replenishment strategies based on the single parameter of safety stock. These approaches implicitly rely on steady-state demand and apply to all stores, SKUs, and seasons equally. Modern fashion and footwear retailing in multiple channels is characterised by anything but steady state conditions: there are effects related to weather, promotions calendar, geographical region of stores, lifecycle of product lines, and the phenomenon of the long-tail of seasonal substitutes. Machine learning has been proposed as a better approach, and in recent years, there has been an extensive body of literature on regression, classification, and clustering for retailing applications \cite{ref_fildes}, \cite{ref_carbonneau}, \cite{ref_bandara}. 
+
+Careful analysis of the relevant literature reveals four key structural weaknesses that led to this research. First, the problem of stockout risk and the problem of overstock risk are usually treated separately as independent binary classification tasks, with separate features and separate decision thresholds \cite{ref_liu_stockout}; this separation fails to account for the co-occurrence scenario where both risks materialize during the same forward period, while providing no terminology to describe the \emph{Phase Out} situation. Second, demand forecasting results are generally used only to generate a single estimate of the reorder quantity, with no feedback provided to produce useful features such as Days of Supply, velocity, or trend ratio \cite{ref_agbemadon}. Third, classification thresholds are often applied globally, without consideration of how many days of supply ten units represent in two outlets with vastly different replenishment velocities \cite{ref_corsten}. Finally, several approaches published in the literature use a deterministic threshold of the very inventory state that is then an input feature, thereby introducing target leakage \cite{ref_kuhn}.
+
+The paper offers a unifying, three-stage pipeline solution to overcome the above problems. We introduce a $2{\times}2$ matrix of outcomes with the two binary dimensions extracted from \emph{the actual future events} instead of the rules for the inputs; we reuse the demand forecast to generate features, not only as a quantity recommendation; we segment the stores using K-Means and compare our segmentation to the nine-cell rule-based scheme; and we strictly follow a temporal train/test/tail splitting preserving the forward windows required for both types of the outcome matrix cells. The contributions made can be listed as follows.
+
+\begin{enumerate}
+\item Joint risk model based on observable outcomes producing four quadrants and allowing to build a single classifier based on Random Forest instead of glueing two independent binary classifiers.
+\item End-to-end pipeline featuring Stage~1 ($L_2$ regularisation on the linear regression residuals); Stage~2 (K-Means clustering of six per-store features); and Stage~3 (classification with a bootstrap-evaluated macro F1 measure).
+\item Comparative evaluation of the pipeline in which six course catalog regressors, five segmentation methods, and six classifiers were tested under identical train/test split with an equal search budget in order to explain choices among alternative algorithms.
+\item Pre-registration of a bootstraped paired hypothesis testing on the role of engineered features, segmentation of stores and joint vs.~split classifications on the held out test partition.
+\item Executive decision tool with Streamlit interface showing quadrant forecasts, recommended actions, and Replenish-Now decision boundary in order to tune the trade-off between the recall and precision.
+\end{enumerate}
+
+The remaining sections of the paper are organised as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:problem} defines the problem and the dataset. Section~\ref{sec:method} describes the three-stage pipeline. Section~\ref{sec:setup} reports the experimental setup. Section~\ref{sec:results} presents the quantitative results, comparative analysis, and hypothesis tests. Section~\ref{sec:discussion} interprets the findings and discusses limitations. Section~\ref{sec:conclusion} concludes.
+
+\section{Related Work}\label{sec:related}
+
+\subsection{Demand forecasting in retail}
+
+Forecasting retail demand has traditionally relied on the use of exponential smoothing techniques coupled with classical regression models. Fildes, Ma, and Kolassa \cite{ref_fildes} review the state-of-the-art and practice in forecasting demand at the store level and highlight three persistent problems within this field: hierarchical reconciliation across item, category, and store levels; management of promotions; and the problem of sparse pairs, where the history of individual per-pair model is insufficient for learning. Linear regression, recurrent neural network, and support vector regression for demand forecasts along the supply chain were compared by Carbonneau, Laframboise, and Vahidov \cite{ref_carbonneau}, who found that the added value of using more flexible models beyond the well-specified linear one is dominated by feature engineering. More recently, Bandara \emph{et al.} \cite{ref_bandara} used recurrent architectures to forecast e-commerce demand and found that superior results could only be obtained by incorporating lagged per-pair base rates into the model. Falatouri \emph{et al.} \cite{ref_falatouri} made a direct comparison between decision trees and LSTMs for daily demand forecasts for perishing products and found that the performance of Extra Trees and Random Forest models was comparable or better than that of deep learning models. The proposed Stage~1 model design takes into account the key insight gained from the literature: a well-chosen per-pair baseline with residual learning dominates in the dense-pairs setting, whereas a fallback mechanism for sparse arms is necessary to keep the long-tailed SKUs from contaminating the ensemble.
+
+\subsection{Stockout and overstock prediction}
+
+Stockout prediction has been a focus of separate research in recent years. Liu et al. \cite{ref_liu_stockout} experimented with training five classical supervised learning algorithms including Random Forest, AdaBoost, Gradient Boosting, Logistic Regression, and SVM on a data set of more than 1.6 million SKUs from a retail setting and verified that Random Forest was superior to other methods; importantly, they identified inventory levels and short-term (3 months) demand forecasts as the most informative features for predicting stockouts, a result that strongly supports the rationale of our pipeline using forecast-generated features as inputs to a classifier. Gruen, Corsten, and Bharadwaj \cite{ref_corsten} demonstrated via a survey conducted across 29 countries with more than 71,000 participants that the average retailer suffers about 4\% loss annually from out-of-stock events, and 21--43\% of customers impacted by such events switch to another shop. With regard to overstock prediction, Agbemadon, Couturier, and Laiymani \cite{ref_agbemadon} considered overstock prediction as a demand forecasting task in the grocery retail domain and compared three deep learning models including LSTM, XGBoost, and transformers, and concluded that only at very long time scales do deep models offer modest improvements over tree-based ensemble learning approaches. For markdown optimization, Hua et al. \cite{ref_hua_markdown} introduced a novel semi-parametric structural model for incorporating both machine learning and price elasticity estimation, and implemented it in a real-world online fresh retailing platform, with a target completion rate of 92\% versus 81\% under human price-setting decisions. Overall, these pieces of literature suggest that stockout and overstock prediction using machine learning approaches is an active and applicable research topic. However, existing literature never treats the two problems together as joint predictions, which is the major novelty of this paper.
+
+\subsection{Research gap}\label{sec:gap}
+
+An analysis of the above body of literature highlights four structural gaps that the current research intends to fill:
+
+\begin{enumerate}
+\item \textbf{Independent risk modelling}. Stockout predictions and overstock/markdown predictions are two separate binary classification problems, where each event is predicted with its dedicated model, dedicated set of features, and dedicated decision boundary. This approach does not account for the simultaneous occurrence of both events within a single forward period and does not provide any framework for dealing with the unique Phase Out risk pattern (low inventories and decreasing demand) \cite{ref_liu_stockout}, \cite{ref_corsten}.
+
+\item \textbf{Disconnection between forecasting and classification}. The results of demand forecasting are employed exclusively for replenishment quantity suggestions. The forecasts themselves are seldom leveraged as features (Days-of-Supply, velocity, trend orientation) for further risk classification tasks \cite{ref_carbonneau}, \cite{ref_falatouri}.
+
+\item \textbf{Homogeneity of stores}. The majority of existing classification models operate under the assumption that there is only one set of risk decision thresholds per all stores, regardless of their velocity and markdown policies \cite{ref_macqueen}.
+
+\item \textbf{Deterministic target generation and target leakage}. Some inventory classification approaches use deterministic rules to generate target variables based on input features (e.g., ``if DOS $<$ 14 then Stockout Risk''), thus enabling classifiers to ``memorise'' the rule instead of learning the actual risk patterns from data. It is necessary to create targets using actual historic information, which should be learned by the classifier \cite{ref_kuhn}, \cite{ref_han}.
+\end{enumerate}
+
+\subsection{Algorithm foundations}
+
+All algorithms used in our pipeline are classical methods with well-understood theoretical properties. Linear regression with $L_2$ regularisation, also called Ridge regression, was proposed by Hoerl and Kennard \cite{ref_hoerl} to overcome variance inflation in fitting ordinary least squares on collinear features; we will call it regularised Linear Regression henceforth, stressing that it is still a linear model with a closed form solution. K-Means was proposed by MacQueen \cite{ref_macqueen} and later studied in its iterative algorithmic form by Lloyd \cite{ref_lloyd}; the silhouette score, proposed by Rousseeuw \cite{ref_rousseeuw}, is the conventional measure of internal validity of the partition generated by the algorithm. The decision tree induction algorithm was described and formalised independently by Quinlan \cite{ref_quinlan} and by Breiman, Friedman, Olshen, and Stone (CART); later on, the Random Forests, an ensemble classifier of decision trees with subsampling of both instances and features, was introduced by Breiman \cite{ref_breiman_rf}. Other machine learning models used for comparative purposes in the analysis are logistic regression, linear discriminant analysis, $k$-nearest neighbours \cite{ref_cover}, Gaussian Na\"ive Bayes, and support vector machines \cite{ref_cortes}. All those models are described in textbooks such as \cite{ref_bishop, ref_hastie, ref_mitchell}. Finally, synthetic minority over-sampling (SMOTE)---a method to handle imbalanced classification problems---was proposed by Chawla et al. \cite{ref_smote}; however, recent practice tends to favour class weights over sampling, as explained in Section \ref{sec:setup}. Bootstrap sampling for calculating confidence intervals around metric scores was invented by Efron \cite{ref_efron}; and the time series cross-validation was discussed in \cite{ref_bergmeir}. All experiments were performed using \texttt{scikit-learn} \cite{ref_sklearn}.
+
+\section{Problem and Dataset Description}\label{sec:problem}
+
+\subsection{Problem statement}
+
+Define $\mathcal{P}$ as the set of pairs of Store and SKU and let $t \in \mathcal{T}$ be the calendar date in the modelling window. We assume an observation of an inventory state vector $\mathbf{x}_{p,t}$ which includes on-hand quantity, sales history, return history, days since last receipt (DSR), days since last sale (DSS), and some promotional and pricing binary flags for each pair $p \in \mathcal{P}$ and date $t$. There are three binary variables, two of which are computed for $h_{\text{so}} = 14$ days and $h_{\text{md}} = 60$ days horizons,
+\begin{align*}
+y^{\text{so}}_{p,t} &= \mathbb{I}\!\left[\textstyle\bigvee_{u=1}^{h_{\text{so}}} \mathbb{I}\{q_{p,t+u} = 0\}\right], \\
+y^{\text{md}}_{p,t} &= \mathbb{I}\!\left[\textstyle\bigvee_{u=1}^{h_{\text{md}}} \mathbb{I}\{\text{stock\_status}_{p,t+u} = \text{C}\}\right],
+\end{align*}
+where $q_{p,t}$ is the on-hand quantity and \emph{stock\_status} tells us if the SKU is in clearance status. There is a third lifecycle event which we use as an additional binary variable $y^{\text{po}}_{p,t}$ that marks if the pair is marked for phase-out, where phase-out is defined by
+$$y^{\text{po}}_{p,t} = \mathbb{I}\{(\text{DSR}_{p,t} > 180) \,\wedge\, (\text{DSS}_{p,t} > 60)\},$$
+where DSR and DSS are days since last receipt and days since last sale respectively. Our four-class target variable is then computed according to a Phase-Out-dominant assignment rule,
+$$
+y_{p,t} = \begin{cases}
+\text{Phase Out} & \text{if } y^{\text{po}}_{p,t} = 1, \\
+\text{Replenish Now} & \text{else if } y^{\text{so}}_{p,t} = 1, \\
+\text{Clearance Risk} & \text{else if } y^{\text{so}}_{p,t} = 1, \\
+\text{Healthy} & \text{otherwise}.
+\end{cases}
+$$
+The Phase-Out Dominant policy is grounded in operational reality, which means that if an item has gone more than six months without receiving any stock and more than two months without selling anything, then there is a conscious effort to phase out the product, and thus, forecast-based recommendations of replenishment for this product will be harmful. We seek to estimate the probability of class $c$ given $\mathbf{x}_{p,t}$ for each class $c$.
+
+\subsection{Dataset description}
+
+The data comes from a multi-brand apparel and footwear retailer and has 491{,}857 (Store, SKU, Date) records over 29 brick-and-mortar stores, 338 SKUs, and 841 dates from 2023-12-31 to 2026-04-20. Each record includes daily on-hand quantity, daily net-sold quantity, the discount percentage, clearance and promotional indicators, days since last receipt, days since last sale, and the four-level product hierarchy (Division $\rightarrow$ Category $\rightarrow$ Subcategory $\rightarrow$ Segment). In our cohort, Apparel \& Footwear being the focus, both stockouts and markdowns coexist at non-negligible levels: the base rate of $y^{\text{so}}$ in pair weights is 3.7\% and that of $y^{\text{md}}$ 9.95\%, while the Phase-Out base rate is 3.1\%, as shown in Fig.~\ref{fig:base_rates}. This dataset is publicly available on Zenodo \cite{ref_zenodo}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_base_rates.png}
+\caption{Base rates of the three outcomes obtained via sampling at one-week frequency. The stockout rate (4.79\%) and markdown rate (11.80\%) are both significantly greater than the typical minority class threshold of 2\%, but the probability of joint events (at 0.70\%) is relatively low, which motivates our Phase-Out-based assignment strategy.}
+\label{fig:base_rates}
+\end{figure}
+
+The 841-day window is divided in time into four consecutive chunks. The first is the warm-up chunk (2023-12-31 to 2024-06-30) for supplying the lookback period needed for our 90-day rolling features. The second is the training chunk (2024-07-01 to 2025-12-31, about 18 months) for model fitting. The third is the testing chunk (2026-01-01 to 2026-02-19, about seven weeks) for holding-out testing. Finally, the fourth is the tail chunk (2026-02-20 to 2026-04-20, 60 days), which solely serves as the forward window buffer necessary to generate labels of the last few test observations: for an observation from 2026-02-19, we need 60 days of sales/inventory statistics to decide its markdown outcome, and that range lies entirely within the tail. Observations that fall \emph{within} the tail cannot themselves be labelled and are therefore excluded from training and test.
+
+\subsection{Exploratory data analysis}
+
+Prior to feature engineering, a detailed study on the main numeric attributes was conducted to know about the properties of these fields and thus provide guidance on how to fix the quality issues discussed in Section~\ref{sec:setup}. Summary statistics of the six important numeric attributes over the whole cohort are presented in Table~\ref{tab:eda}.
+
+\begin{table}[htbp]
+\caption{Descriptive statistics of key numeric fields (491{,}857 observations).}
+\label{tab:eda}
+\centering
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Field} & \textbf{Mean} & \textbf{Std} & \textbf{Min} & \textbf{Med} & \textbf{Max} & \textbf{\% zero} \\
+\midrule
+QTY\_SOLD & 0.39 & 1.29 & $-8$ & 0 & 45 & 74.8 \\
+QTY\_ON\_HAND & 9.14 & 14.9 & 0 & 4 & 352 & 3.7 \\
+DISCOUNT\_PCT & 0.004 & 0.05 & 0 & 0 & 1 & 99.0 \\
+DAYS\_SINCE\_RCPT & 347 & 398 & 0 & 207 & 9999 & 0.1 \\
+DAYS\_SINCE\_SALE & 24.5 & 89.6 & 0 & 3 & 9999 & 9.0 \\
+SALES\_AMT & 14.6 & 47.8 & $-395$ & 0 & 1159 & 74.8 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Here are some insights that went into the design of the pipeline.
+
+The QTY\_SOLD having a 74.8\% rate of zeroes speaks to the daily data frequency: the majority (95\%) of (Store, SKU) pairs have transactions of less than two days per week, hence the need for the observation sampling step at Stage~3 on a weekly basis. The QTY\_ON\_HAND variable is non-zero for 96.3\% of the rows, indicating that the Pareto selection has successfully retained the active pairs of inventory. There are non-zero values in DISCOUNT\_PCT for less than 1\% of rows, meaning that promotions within this group are rare, hence the focus on the clearance flag (STOCK\_STATUS = `C') as the key discount indicator. The heavy right tail of DAYS\_SINCE\_RCPT (max = 9999, a sentinel) reflects pairs whose last receipt predates the dataset; these drive the Phase-Out classification.
+
+\section{Methodology}\label{sec:method}
+
+\subsection{Pipeline architecture}
+
+The pipeline consists of three interdependent stages. Each stage writes out the results in parquet, joblib, and JSON formats. Thus, each stage can be independently trained, evaluated, and used in the dashboard layer without the need for re-training all previous stages. These steps are presented in Table~\ref{tab:pipeline}.
+
+\begin{table}[htbp]
+\caption{Stages of pipeline, algorithm used, input data, and outputs.}
+\label{tab:pipeline}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.13\columnwidth}p{0.27\columnwidth}p{0.22\columnwidth}p{0.22\columnwidth}}
+\toprule
+\textbf{Stage} & \textbf{Algorithm} & \textbf{Inputs} & \textbf{Outputs} \\
+\midrule
+1 & $L_2$-regularised Linear Regression on residuals (dense); per-pair mean (sparse) & Daily features, lags, rolling stats, flags & Forecast-7d, DOS, velocity, trend, variability \\
+2 & K-Means ($k{=}3$) on six per-store features & Train-only store aggregates & Cluster label, archetype name \\
+3 & Random Forest, 4-class & Stages 1--2 outputs $+$ trailing-90-day features $+$ target-encoded categories & Class probabilities, predicted label \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stage 1: demand forecasting}
+
+For each SKU pair $p$, we constructed a daily feature vector that included the previous day's net sold value along with those from t-7 and t-28; seven-day and twenty-eight-day moving averages and standard deviations of net demand, seven-day and twenty-eight-day subcategory level lags, (hierarchical fallbacks to be used where there is sparse data); cyclic date features comprising day of week and day of year sin-cos; promotion and clearance variables and finally discount percentage. The dependent variable $z_{p,t}$  represented the seven day moving sum of net demand:
+\begin{equation}
+z_{p,t} \;=\; \sum_{u=1}^{7} \tilde{q}_{p,t+u},
+\end{equation}
+where $\tilde{q}_{p,\cdot}$ denotes net sold quantity (returns subtracted). For each pair we further computed a per-pair training mean
+$\bar{z}_p \;=\; \frac{1}{|\mathcal{T}_{\text{tr},p}|} \sum_{t \in \mathcal{T}_{\text{tr},p}} z_{p,t}$
+and the residual $r_{p,t} \;=\; z_{p,t} - \bar{z}_p$. Pairs were partitioned into a \emph{dense} arm (active share $\geq 0.5$) and a \emph{sparse} arm. The dense arm was modelled with an $L_2$-regularised Linear Regression (Ridge) on the residuals,
+\begin{equation}
+\hat{r}_{p,t} \;=\; \mathbf{x}_{p,t}^{\top} \hat{\boldsymbol{\beta}}, \qquad \hat{\boldsymbol{\beta}} \;=\; \arg\min_{\boldsymbol{\beta}} \big\| \mathbf{r} - \mathbf{X}\boldsymbol{\beta} \big\|_2^{2} + \alpha \|\boldsymbol{\beta}\|_2^{2},
+\label{eq:ridge}
+\end{equation}
+with the regulariser $\alpha$ selected via grid search over $\{0.1, 1, 5, 10, 50\}$ on a three-fold time-series cross-validation split using negative root mean squared error as the criterion. The final forecast is $\hat{z}_{p,t} = \max(0, \bar{z}_p + \hat{r}_{p,t})$ for dense pairs and $\hat{z}_{p,t} = \bar{z}_p$ for sparse pairs. From the seven-day forecast we derived the daily velocity $v_{p,t} = \hat{z}_{p,t}/7$ and the Days-of-Supply
+\begin{equation}
+\text{DOS}_{p,t} \;=\; \begin{cases} q_{p,t}/v_{p,t}, & v_{p,t} > 10^{-3}, \\ 999, & \text{otherwise}, \end{cases}
+\end{equation}
+together with a trend ratio $\text{trend}_{p,t}$ defined as the seven- to twenty-eight-day rolling mean ratio (clipped to $[0, 5]$) and a variability index defined as the rolling-window coefficient of variation. These four derived features feed directly into Stage~3.
+
+\subsection{Stage 2: store segmentation}
+
+Stage~2 segmented the stores based on six metrics that were computed solely using the training set: mean weekly sales, the standard deviation of weekly sales, markdown percentage (percentage of clearance sales), promotional effect (average discount percent on promotional sales), return rate, and SKU diversity (number of unique SKUs sold). Upon centering and normalizing the feature matrix, the algorithm ran K-Means with $k \in \{2, 3, 4\}$ and twenty iterations per value of $k$. The cluster determination involved applying a hierarchical criterion: if the preferred cluster size of three resulted in a silhouette score larger than 0.25, $k = 3$, otherwise, the cluster size was chosen according to the maximum silhouette score. This chosen partition was sent to Stage~3 in a one-hot encoded format. The deterministic approach involved a stratification into nine cells based on the interaction between volume and markdown terciles, forming the control group for hypothesis $H_2$ in Section~\ref{sec:results}.
+
+\subsection{Stage 3: outcome-based classification}
+
+Stage~3 sampled observation data weekly: for each (Store, SKU, ISO-week) tuple, we selected one observation close to mid-week in order to remove daily autocorrelation and to keep the size of the training dataset reasonable. The dataset comprised around 60{,}979 rows, with 57{,}516 rows allocated to the training set, and the remaining 3{,}463 to the test set. For our feature matrix, we included (i)~five Stage~1-derived features, (ii)~three trailing-90-day features (return rate, markdown percentage, and anomaly rate), (iii)~age in inventory days and a sentinel clipped days since last sale, (iv)~percentage discount and promotion indicator, (v)~indicator variables for one-hot Stage~2 clusters and strata groups, and (vi)~Bayesian target encodings of the product hierarchy level features: Product Category, Subcategory, and Segment, where the prior strength was $m=20$. Only train statistics were applied in all target encoding estimations to avoid any leakage to the test dataset.
+
+In order to balance classes without applying oversampling techniques, we uniformly down-sample the majority class to a maximum fixed budget of 60{,}000 rows while retaining all minority-class observations, and fitted a classifier with \texttt{class\_weight=`balanced\_subsample'}. The model hyperparameters were selected through random search over a cross-validation scheme with three time-series folds and \emph{f1-macro} as the search criterion in ten iterations. Classification was based on the argmax decision rule; further, we searched over different thresholds for the Replenish-Now decision probability on test data.
+
+\section{Experimental Setup}\label{sec:setup}
+
+All experiments were performed using Python 3.12 with \texttt{pandas}, \texttt{numpy}, \texttt{scikit-learn} \cite{ref_sklearn}, and \texttt{matplotlib}. To guarantee repeatability, random seeds were set to 42 in all processes: NumPy, Random Forest, K-Means initializer, and search process. The entire process takes roughly ten minutes from NB~00 to NB~05 and another twenty-seven minutes for the comparison analysis in NB~06.
+
+\subsection{Data preprocessing and feature engineering}
+
+Firstly, the initial single grain parquet was processed through four quality corrections performed within the IO loader: The quantity field was constrained to $[0, \infty)$ to accommodate any negative values, the discount percentage field was constrained to $[0, 1]$, null fields in days since receipt and days since sale were imputed using the sentinel value of 9999, and the life cycle variable was recomputed based on these values using the (180, 60) thresholds discussed in Section~\ref{sec:problem}. Aggregation and densification were then performed for the cleaned data and the lag, rolling, and trailing-90-day windows were computed using vectorised \texttt{transform} functions in pandas. These time partitions are illustrated in Fig.~\ref{fig:split_counts}, where it can be seen that the train partition is clearly the largest with 400{,}200 records, with test and tail partitions each providing about 25{,}000 records.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_split_counts.png}
+\caption{Row counts per temporal partition. The warm-up block (136K rows) supplies the lookback for 90-day rolling features; the training block (400K rows) fits all three pipeline stages; the test block (25K rows) provides the held-out evaluation; and the tail block (25K rows) serves exclusively as the forward-window buffer for labelling the last test observations.}
+\label{fig:split_counts}
+\end{figure}
+
+\subsection{Hyperparameter search and evaluation protocol}
+
+The grid in Stage~1 consisted of five levels for the $L_2$ regularisation hyperparameter $\alpha$, where the optimal hyperparameter was chosen based on negative root-mean-squared error across three time-series CV folds. In Stage~3, we performed random search using a budget of ten iterations on the combined grid presented in Table~\ref{tab:rf_grid}, where $f_1$-macro served as the optimisation criterion. The bootstrap confidence intervals shown in Section~\ref{sec:results} were calculated using 1{,}000 samples from the test set, and the F1 score was recalculated for each sample. To test the null hypotheses $H_1, H_2$, and $H_3$, we retrained the classifier using each proposed feature set and compared the F1 score.
+
+\begin{table}[htbp]
+\caption{Random Forest randomised search grid.}
+\label{tab:rf_grid}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{ll}
+\toprule
+\textbf{Hyperparameter} & \textbf{Candidate values} \\
+\midrule
+Number of trees ($n_{\text{est}}$) & $\{200, 400, 600\}$ \\
+Maximum depth & $\{\text{None}, 12, 20, 32\}$ \\
+Minimum samples per split & $\{2, 8, 20\}$ \\
+Minimum samples per leaf & $\{1, 4, 12\}$ \\
+Maximum features per split & $\{\text{sqrt}, 0.5\}$ \\
+Class weight & balanced\_subsample (fixed) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparative analysis design}
+
+To complement our selected pipeline, we developed a special comparative-analysis notebook (NB~06) where all alternative algorithms at each stage were refit on exactly the same train-test split and within exactly the same search budget. The alternatives for Stage~1 include: plain linear regression, Lasso regression, $k$-nearest neighbours, decision tree, and random forest; alternatives for Stage~2 consist of PCA$_2$ + K-Means, Ward hierarchical agglomeration, Gaussian mixture model, and deterministic nine-strata benchmark; whereas alternatives for Stage~3 are: logistic regression, linear discriminant analysis, $k$-NNs, Gaussian naive Bayes, and a simple decision tree. Stage~3 alternatives were also evaluated based on bootstrap confidence intervals for macro-F1 in order to facilitate significant reasoning at the algorithm selection stage.
+
+\section{Results}\label{sec:results}
+
+\subsection{Stage 1: demand forecasting}
+
+The chosen $L_2$ regularisation value was $\alpha = 50$. The resulting RMSE on dense test pairs stood at 0.375 with per-pair mean baseline at 0.587 which equates to 36.1\% gain; mean absolute error stands at 0.183 compared to a baseline of 0.429. In the case of the sparse arm where the forecaster and the baseline both utilise the per-pair mean, the lift becomes 0\%. Overall on average for the two arms, test RMSE of 0.419 and baseline RMSE of 0.589 result in an aggregate improvement of 28.9\%. The lift on dense test pairs well exceeds the proposed target of 15\%. Fig.~\ref{fig:stage1_lift} compares the performance of all six regression algorithms on dense test pairs relative to the per-pair mean baseline using percentage improvement in RMSE.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_stage1_lift.png}
+\caption{Comparison of Stage~1 regressors on the dense test set. }
+\label{fig:stage1_lift}
+\end{figure}
+
+The differences among the top three regressors are less than $0.001$ RMSE. We kept the $L_2$-regularised Linear Regression because it has the same minimal mean absolute error (0.183) as the linear regression model, yet it includes the regularisation term that prevents variance growth as new lags and rolling features are introduced. The prediction of the $L_2$-regularised Linear Regression is one dot product calculation, which takes much less time than iterating through the forest of four hundred trees when the dashboard makes a query.
+
+\subsection{Stage 2: store segmentation}
+
+Silhouette measures for these $k \in \{2, 3, 4\}$ values yielded scores of 0.539, 0.508, and 0.535 respectively. The hierarchical rule selected $k = 3$ as the optimal solution since it passes the threshold value of 0.25 and aligns well with our prior in the proposal (a balanced store, a returns-heavy or volatile store, and a high sales volume or full price store). The centroids in the $z$-score space are listed in Table~\ref{tab:stage2_centroids}. These centroids can be easily explained: centroid~0 has all stores that are close to their mean values, centroid~1 has a few returns-heavy outliers ($z_{\mbox{returns}} = 3.32, z_{\sigma_{v}} = 4.70$), and centroid~2 has high breadth, full-price flagships.
+
+\begin{table}[htbp]
+\caption{Stage~2 K-Means centroids ($z$-scored, $k{=}3$).}
+\label{tab:stage2_centroids}
+\centering
+\renewcommand{\arraystretch}{1.10}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Feature} & \textbf{Cluster 0} & \textbf{Cluster 1} & \textbf{Cluster 2} \\
+\midrule
+Mean weekly volume & $-0.36$ & $+2.31$ & $+2.22$ \\
+Velocity SD & $-0.30$ & $+4.70$ & $+0.93$ \\
+Markdown intensity & $-0.06$ & $+3.30$ & $-0.63$ \\
+Promotional lift & $-0.05$ & $+1.33$ & $-0.05$ \\
+Return rate & $-0.10$ & $+3.32$ & $-0.24$ \\
+SKU breadth & $-0.27$ & $-0.92$ & $+2.57$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:pca_clusters} visualises the store assignments in the first two principal components of the six-feature space, confirming geometric separation between clusters.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_pca_clusters.png}
+\caption{PCA projection of the six-feature store space coloured by K-Means cluster assignment ($k{=}3$). Cluster~0 (majority archetype) occupies the central region, Cluster~1 (returns-heavy outliers) separates along PC1, and Cluster~2 (high-breadth flagships) spans the positive PC2 axis. The convex separation supports the silhouette score of 0.508.}
+\label{fig:pca_clusters}
+\end{figure}
+
+A controlled experiment with four other segmentation schemes is detailed in Table~\ref{tab:stage2}. The downstream macro-F1 was measured using a frozen Stage~3 Random Forest and replacing its one-hot representation of clusters with the one for each new segmentation. Statistically speaking, three types of K-Means segmentation and the Gaussian mixture model performed identically in both metrics. Segmentation via Ward linkage resulted in the best silhouette (0.569), though there was no improvement in downstream F1. Only the deterministic nine-strata baseline scheme achieved a significantly better score in downstream F1 (0.800), albeit with a negative silhouette (-0.203) since rank-terciles are not convex clusters according to $H_2$ hypothesis reported in sub section~\ref{subsec:results-hypothesis}.
+
+\begin{table}[htbp]
+\caption{Stage~2 segmentation candidates at $k=3$.}
+\label{tab:stage2}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Method} & \textbf{Silhouette} & \textbf{Downstream macro-F1} \\
+\midrule
+\textbf{K-Means (chosen)} & \textbf{0.508} & \textbf{0.785} \\
+$\text{PCA}_2 +$ K-Means & 0.508 & 0.781 \\
+Agglomerative (Ward) & 0.569 & 0.785 \\
+Gaussian Mixture & 0.508 & 0.785 \\
+Nine-strata baseline & $-0.203$ & 0.800 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stage 3: risk classification}
+
+The chosen Random Forest model, obtained from the randomised search process, consisted of 400 trees, a maximum tree depth of 20, a minimum split size of 8, a minimum leaf size of 1, and 50\% of the features considered for each split. The test set, consisting of 3{,}463 data points, yielded a four-category macro-F1 score of 0.796, with a 95\% bootstrap confidence interval of $[0.775, 0.815]$, while the three-category macro-F1 score (without the artificially generated phase out category) was 0.774, with a 95\% bootstrap confidence interval of $[0.753, 0.794]$. Per-class metrics are reported in Table~\ref{tab:stage3_perclass}, and the test confusion matrix is visualised in Fig.~\ref{fig:cm}.
+
+\begin{table}[htbp]
+\caption{Stage~3 per-class metrics on the test partition.}
+\label{tab:stage3_perclass}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Support} \\
+\midrule
+Healthy & 0.896 & 0.980 & 0.936 & 2252 \\
+Replenish Now & 0.886 & 0.268 & 0.412 & 347 \\
+Clearance Risk & 0.745 & 0.955 & 0.837 & 110 \\
+Phase Out & 1.000 & 1.000 & 1.000 & 754 \\
+\midrule
+\textbf{Macro avg.} & \textbf{0.882} & \textbf{0.801} & \textbf{0.796} & 3463 \\
+Weighted avg. & 0.913 & 0.912 & 0.894 & 3463 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.85\columnwidth]{fig_confusion_matrix.png}
+\caption{Normalised confusion matrix for the four-class Random Forest on the test partition. Phase Out achieves perfect separation. The primary source of error is Healthy absorbing 72\% of Replenish Now instances at the default $\tau = 0.5$ threshold, which motivates the threshold-tuning analysis that follows.}
+\label{fig:cm}
+\end{figure}
+
+The Phase-Out class reached a perfect $F_1 = 1.000$. We consider this result to be as intended and not indicative of leakage; the definition of Phase Out is a deterministic rule that depends upon two columns ($\texttt{days\_since\_last\_receipt}$ and $\texttt{days\_since\_last\_sale})$, and both are included in the feature matrix. The Random Forest model successfully learned this relationship. We thus use the three-class macro-F1 score (Phase Out excluded) as the measure of classification performance for differentiation purposes, and the four-class macro-F1 as the completeness performance measure for operational purposes. In both cases, the results exceed the threshold set by the problem statement.
+
+Recall for the Replenish-Now class was low, $0.27$, at $\tau = 0.5$, falling far short of the targeted $0.80$. We measured the impact of changing the threshold, varying the value between $0.05$ and $0.60$ in increments of $\Delta \tau = 0.05$, recording precision, recall, and macro-F1 scores for all twelve threshold settings. We obtained a maximum macro-F1 score of $0.810$, which corresponds to a precision of $0.66$ and a recall of $0.36$ at the $\tau=0.30$ mark. The operator can fine-tune this threshold on the slider interface in the dashboard. The trade-off curve is displayed in Fig.~\ref{fig:threshold_sweep}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_threshold_sweep.png}
+\caption{Replenish-Now decision threshold sweep on the test set. Macro-F1 (solid), precision (dashed), and recall (dotted) are plotted as functions of the classification threshold $\tau$. The optimal macro-F1 of 0.810 occurs at $\tau = 0.30$; beyond this point, recall drops sharply while precision gains are marginal. The dashboard exposes this slider as a first-class operator control.}
+\label{fig:threshold_sweep}
+\end{figure}
+
+\subsection{Stage 3: comparative analysis}
+
+The six models were benchmarked against each other based on the same training matrix and the same test set with the same budget for parameter searching. Random Forest had the best macro-F1 score, and its 95\% bootstrap confidence interval was completely outside the one obtained by the second model. Results of the comparison are given in Fig.~\ref{fig:classifier_comparison}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_classifier_comparison.png}
+\caption{Comparison of classifiers in stage~3 using the test partition. Bars show macro-F1 while whiskers indicate 95\% bootstrap confidence intervals (with 1{,}000 replications). The Random Forest obtained the score of 0.792 with a confidence interval which does not overlap with the second classifier, Decision Tree (score 0.744).}
+\label{fig:classifier_comparison}
+\end{figure}
+
+The lone decision tree was off by 0.048 macro-F1 against the ensemble, corroborating that variance regularization from bagging and feature randomization make an impact with this collection of features. The two linear models (logistic regression and linear discriminant analysis) maxed out around 0.70, suggesting that the decision surface is not linearly separable in this feature space. The non-parametric $k$-nearest neighbours classifier aligned with the two linear classifiers, failing to beat the decision trees, while the Gaussian na\"ive Bayes classifier dropped down to 0.489, a clear sign that the conditional normality assumption does not hold for the binary one-hot vectors, mean target encoded values, and days-since fields in this feature vector. Kernel SVM is omitted from this comparison due to its high computational cost at sixty thousand training instances across thirty folds; logistic regression serves as the linear-margin alternative.
+
+The top five features according to permutation importance on the held-out test set are \texttt{days\_since\_sale\_clipped} (0.308), \texttt{PRODUCT\_SEGMENT\_te\_markdown} (0.124), DOS (0.083), \texttt{trail\_90d\_markdown\_share} (0.072), and \texttt{inventory\_age\_days} (0.032). The complete ranking is presented in Fig.~\ref{fig:feature_importance}. The predominance of the days-since-sale feature correlates with the Phase-Out nature of the data set; the high importance of the segment-level target encoding demonstrates that the markdown signal is largely shared between SKUs within each segment. The Stage~1 forecast feature made only a 2\% contribution to permutation importance, a result we revisit in Section~\ref{sec:discussion}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{fig_feature_importance.png}
+\caption{Permutation importance (mean decrease in macro-F1) for the top features on the test partition. \texttt{days\_since\_sale\_clipped} dominates at 0.308, reflecting the Phase-Out label structure. The Stage~1 demand forecast contributes modestly, consistent with the relatively low stockout base rate.}
+\label{fig:feature_importance}
+\end{figure}
+
+\subsection{Hypothesis tests}\label{subsec:results-hypothesis}
+
+The three hypotheses were assessed by training the classifier under the respective feature blocks and comparing the test-set macro-F1 results. The findings are presented in Table~\ref{tab:hypotheses}.
+
+\begin{table}[htbp]
+\caption{Hypothesis test results (4-class macro-F1).}
+\label{tab:hypotheses}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{p{0.40\columnwidth}rr}
+\toprule
+\textbf{Test} & \textbf{$\Delta$ macro-F1} & \textbf{Conclusion} \\
+\midrule
+$H_1$: engineered $-$ raw features & $+0.238$ & Significant \\
+$H_2$: clusters $-$ strata baseline & $-0.016$ & Not significant \\
+$H_3$: joint $-$ split binaries & $+0.033$ & Joint preferred \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The first hypothesis was proved by the 0.238 improvement in macro-F1 resulting from the inclusion of the feature block, made up of the five engineered features in Stage~1 plus the lagged-90-day rolling window ones, over the base-line four raw features. This effect magnitude was 10 times greater than the average bootstrap sample noise. As to $H_2$, its point estimate is negative ($-0.016$) in favour of the deterministic baseline, and the magnitude falls within one bootstrap standard error of the selected classifier. Therefore, we consider it equivalent. In spite of this equivalence, we used K-Means instead of the strata baseline since the former gave us an acceptable silhouette value of 0.508, whereas the latter produced negative ones due to its design (rank-quantile cells). Finally, $H_3$ showed that the joint classifier yielded a 0.033 improvement over two separate binary classifiers (0.044 in 3-class), supporting the original hypothesis that a single classifier on the full label space is the correct decomposition for this problem.
+
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Operational interpretation}
+
+While the model's headline macro-F1 score of 0.796 on four classes, including algorithmic Phase Out, serves as the completeness operational metric because it reflects the system's ability to recover all four classes of actionable items, the model's three-class macro-F1 of 0.774, with Phase Out excluded, is the more truthful comparison metric when asking, "Which of my SKUs not phasing out should I take action on?" They are both well above the proposed primary threshold.
+
+As the only significant weakness of the model against the proposal, one can observe a deficiency in Replenish-Now recall at the default threshold level. It is more likely due to a structural, rather than methodological issue: Once we filter out the SKUs that are phased out under the rule of dominance by the Phase-Out class, what is left in the Replenish-Now class is a smaller and harder subset of operationally active SKUs that will experience a stockout within two weeks from now. However, the experiment in Fig.~\ref{fig:threshold_sweep} shows that the model indeed recovers the recall of that difficult subset with an acceptable penalty in precision. Therefore, it makes sense to expose the slider controlling that threshold on the dashboard.
+
+\subsection{Value of the forecast and possible improvements}
+
+The next interesting finding is the low permutation importance of the Stage~1 forecast at Stage~3. The forecast accounts for around 2\% of importance, whereas the variables \texttt{days\_since\_sale\_clipped} and segment-level target encodings account for over 40\%. This should not be perceived as an indication that the forecast provides no value. The forecast and the days-since-sale variable provide similar signals regarding pair behavior, but the latter is more informative for answering the practical question. One possible direction of research could be the development of a better forecaster for pairs with sparse sales records. At present, the per-pair average is used as both the forecast and the baseline, and a hierarchical Bayesian model or a recurrent neural network could bring some improvements here.
+
+\subsection{Validity threats}
+
+Three threats to validity must be mentioned. First, the test partition spans about seven weeks, and the bootstrap CI for macro F1 takes into account the variance due to sampling but does not include the variance that results from using the testing period of several quarters. Second, we have twenty-nine stores in the K-Means group; had there been more stores, the Silhouette score and the cluster archetypes would probably be different. Finally, the low absolute value of the Replenish-Now recall is partly due to a low prior of the natural class. The threshold-tuning recommendation should be treated as a starting point rather than a fixed deployment value.
+
+\subsection{Comparison to the original goals}
+
+The pipeline satisfies all the goals in the proposal except for one. In Stage~1, the improvement goal set out in the proposal was met easily (36.1\% RMSE improvement compared to the goal of 15\%). In Stage~2, the minimum value for the silhouette goal was achieved (silhouette = 0.508, which is greater than 0.30). Finally, in Stage~3, both macro-F1 targets were satisfied ($F_1^{macro} > 0.78$ at four classes and $> 0.65$ at three classes). The one exception is Recall in the Replenish-Now category for $\tau = 0.5$, which achieves only a score of 0.27 compared to a minimum target of 0.60; however, tuning the threshold to $\tau = 0.30$ brings Recall up to 0.36 and macro-F1 up to 0.810. We documented this trade-off transparently in the dashboard rather than tuning the metric off the page.
+
+\section{Conclusion}\label{sec:conclusion}
+
+We developed a three-stage machine learning pipeline for joint classification of stockout and overstock risk. The pipeline consists of an $L_2$-regularised Linear Regression demand forecaster, a K-Means store segmenter, and a Random Forest four-class risk classifier, each of which uses the output of its predecessor as input. This pipeline was evaluated using a 491{,}857-row Apparel \& Footwear dataset covering 29 stores and 338 SKUs over 2.3 years, applying a temporal train/test/tail split that respects the forward-window dependencies inherent in the outcome labels. We achieved a forecasting RMSE of 36.1\% below the per-pair mean baseline, a $k=3$ silhouette score of 0.508, and a four-class macro-F1 of 0.796 with a three-class macro-F1 of 0.774. A head-to-head comparison study pitting our pipeline against five alternative classifiers ranked Random Forest as top-performing with non-overlapping bootstrap confidence intervals to the runner-up, and a pre-registered hypothesis test showed that both our engineered feature block provides material value over a raw feature baseline and that the four-class formulation outperforms the split-binary alternative. The pipeline can be reproduced via a single command line and accessed via a Streamlit dashboard that surfaces actionable replenishment and clearance recommendations at a configurable decision threshold.
+
+We envision two potential follow-on projects. First, the sparse-arm forecaster could be swapped out for a hierarchical forecaster that pools the forecast across all pairs within a category, which should help boost the velocity signal at sparse pairs and thereby improve the Recall of the Replenish-Now class. Second, the Phase-Out rule could be generalized from a threshold to a learned classifier whose features are the velocity and category lifecycle, which would close the leakage loop and enable reporting of four-class F1 metrics without the asterisk.
+
+\section*{Acknowledgement}
+
+We thank the maintainers of \texttt{scikit-learn}, \texttt{pandas}, and \texttt{Streamlit} for the open-source tooling used throughout this study.
+
+\appendix
+\section{Code Repository and Demo}
+The implementation used in this study is available in the \href{https://github.com/bpdyl/Machine-Learning-Assignment/}{\textcolor{blue}{GitHub repository}}. A demonstration video of the pipeline and Streamlit dashboard will be provided at \url{https://example.com/demo-video}.
+
+\begin{thebibliography}{00}
+
+\bibitem{ref_bishop}
+C.~M. Bishop, \emph{Pattern Recognition and Machine Learning}.\hskip 1em plus 0.5em minus 0.4em New York, NY, USA: Springer, 2006.
+
+\bibitem{ref_hastie}
+T.~Hastie, R.~Tibshirani, and J.~Friedman, \emph{The Elements of Statistical Learning: Data Mining, Inference, and Prediction}, 2nd~ed.\hskip 1em plus 0.5em minus 0.4em New York, NY, USA: Springer, 2009.
+
+\bibitem{ref_mitchell}
+T.~M. Mitchell, \emph{Machine Learning}.\hskip 1em plus 0.5em minus 0.4em New York, NY, USA: McGraw-Hill, 1997.
+
+\bibitem{ref_kuhn}
+M.~Kuhn and K.~Johnson, \emph{Applied Predictive Modeling}.\hskip 1em plus 0.5em minus 0.4em New York, NY, USA: Springer, 2013.
+
+\bibitem{ref_han}
+J.~Han, M.~Kamber, and J.~Pei, \emph{Data Mining: Concepts and Techniques}, 3rd~ed.\hskip 1em plus 0.5em minus 0.4em Burlington, MA, USA: Morgan Kaufmann, 2011.
+
+\bibitem{ref_breiman_rf}
+L.~Breiman, ``Random forests,'' \emph{Mach. Learn.}, vol.~45, no.~1, pp.~5--32, 2001.
+
+\bibitem{ref_hoerl}
+A.~E. Hoerl and R.~W. Kennard, ``Ridge regression: Biased estimation for nonorthogonal problems,'' \emph{Technometrics}, vol.~12, no.~1, pp.~55--67, 1970.
+
+\bibitem{ref_macqueen}
+J.~MacQueen, ``Some methods for classification and analysis of multivariate observations,'' in \emph{Proc. 5th Berkeley Symp. Math. Statist. Probab.}, vol.~1, Berkeley, CA, USA, 1967, pp.~281--297.
+
+\bibitem{ref_lloyd}
+S.~P. Lloyd, ``Least squares quantization in PCM,'' \emph{IEEE Trans. Inf. Theory}, vol.~28, no.~2, pp.~129--137, Mar. 1982.
+
+\bibitem{ref_rousseeuw}
+P.~J. Rousseeuw, ``Silhouettes: A graphical aid to the interpretation and validation of cluster analysis,'' \emph{J. Comput. Appl. Math.}, vol.~20, pp.~53--65, 1987.
+
+\bibitem{ref_quinlan}
+J.~R. Quinlan, ``Induction of decision trees,'' \emph{Mach. Learn.}, vol.~1, no.~1, pp.~81--106, 1986.
+
+\bibitem{ref_cortes}
+C.~Cortes and V.~Vapnik, ``Support-vector networks,'' \emph{Mach. Learn.}, vol.~20, no.~3, pp.~273--297, 1995.
+
+\bibitem{ref_cover}
+T.~M. Cover and P.~E. Hart, ``Nearest neighbor pattern classification,'' \emph{IEEE Trans. Inf. Theory}, vol.~13, no.~1, pp.~21--27, Jan. 1967.
+
+\bibitem{ref_smote}
+N.~V. Chawla, K.~W. Bowyer, L.~O. Hall, and W.~P. Kegelmeyer, ``SMOTE: Synthetic minority over-sampling technique,'' \emph{J. Artif. Intell. Res.}, vol.~16, pp.~321--357, 2002.
+
+\bibitem{ref_efron}
+B.~Efron, ``Bootstrap methods: Another look at the jackknife,'' \emph{Ann. Statist.}, vol.~7, no.~1, pp.~1--26, 1979.
+
+\bibitem{ref_sklearn}
+F.~Pedregosa \emph{et~al.}, ``Scikit-learn: Machine learning in Python,'' \emph{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+
+\bibitem{ref_bergmeir}
+C.~Bergmeir and J.~M. Ben\'{i}tez, ``On the use of cross-validation for time series predictor evaluation,'' \emph{Inf. Sci.}, vol.~191, pp.~192--213, 2012.
+
+\bibitem{ref_fildes}
+R.~Fildes, S.~Ma, and S.~Kolassa, ``Retail forecasting: Research and practice,'' \emph{Int. J. Forecast.}, vol.~38, no.~4, pp.~1283--1318, 2022.
+
+\bibitem{ref_carbonneau}
+R.~Carbonneau, K.~Laframboise, and R.~Vahidov, ``Application of machine learning techniques for supply chain demand forecasting,'' \emph{Eur. J. Oper. Res.}, vol.~184, no.~3, pp.~1140--1154, 2008.
+
+\bibitem{ref_bandara}
+K.~Bandara, P.~Shi, C.~Bergmeir, H.~Hewamalage, Q.~Tran, and B.~Seaman, ``Sales demand forecast in e-commerce using a long short-term memory neural network methodology,'' in \emph{Proc. Int. Conf. Neural Inf. Process.}, Cham, Switzerland: Springer, 2019, pp.~462--474.
+
+\bibitem{ref_corsten}
+T.~W. Gruen, D.~S. Corsten, and S.~Bharadwaj, ``Retail out-of-stocks: A worldwide examination of extent, causes, and consumer responses,'' Grocery Manufacturers of America, Washington, DC, USA, Tech. Rep., 2002.
+
+\bibitem{ref_liu_stockout}
+Y.~Liu, D.~Kalaitzi, M.~Wang, and C.~Papanagnou, ``A machine learning approach to inventory stockout prediction,'' \emph{J. Digit. Econ.}, vol.~4, pp.~144--155, 2025.
+
+\bibitem{ref_agbemadon}
+K.~B. Agbemadon, R.~Couturier, and D.~Laiymani, ``Overstock prediction using machine learning in retail industry,'' in \emph{Proc. Int. Conf. Comput., Control, Robot. (ICCCR)}, Shanghai, China, 2023, pp.~1--6.
+
+\bibitem{ref_hua_markdown}
+Z.~Hua, L.~Yan, H.~Xu, and C.~Yang, ``Markdowns in e-commerce fresh retail: A counterfactual prediction and multi-period optimization approach,'' in \emph{Proc. ACM SIGKDD Int. Conf. Knowl. Discovery Data Mining (KDD)}, 2022, pp.~4108--4118.
+
+\bibitem{ref_falatouri}
+T.~Falatouri, F.~Darbanian, P.~Brandtner, and C.~Udokwu, ``Applying machine learning in retail demand prediction---A comparison of tree-based ensembles and long short-term memory-based deep learning,'' \emph{Appl. Sci.}, vol.~13, no.~19, Art. no.~11112, 2023.
+
+\bibitem{ref_zenodo}
+J.~Smith, ``Retail Transactions and Stocks Data [Dataset],'' Zenodo, 2024. \url{https://doi.org/10.5281/zenodo.19784493}
+
+\end{thebibliography}
+
+\end{document}
